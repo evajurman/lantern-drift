@@ -29,8 +29,8 @@ h1{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(12px,env(s
 #msg{position:absolute;left:16px;right:16px;bottom:14px;margin:0;text-align:center;text-shadow:0 1px 6px #000,0 0 2px #000;pointer-events:none}
 #app.drop #stage{outline:3px dashed var(--hot);outline-offset:-12px}
 #app.idle{cursor:none}
-#app.big #bar{position:absolute;left:0;right:0;bottom:0;transition:opacity .3s}
-#app.big.idle #bar,#app.big.idle h1{opacity:0;pointer-events:none}
+#app.big #bar{position:absolute;left:0;right:0;bottom:0;transition:opacity .3s,visibility .3s}
+#app.big.idle #bar,#app.big.idle h1{opacity:0;visibility:hidden}
 </style>
 <div id="stage"><canvas id="gl" aria-label="Glowing shapes that move with the music"></canvas><h1>Lantern Drift</h1><p id="msg" role="status">Press play for the built-in loop, open your own music, or use the mic</p></div>
 <style>
@@ -296,14 +296,16 @@ $('vol').oninput=()=>{setVol();save()};
 const cyc=()=>{const v=S.cycle;$('every').textContent=$('cycle').ariaValueText=v?'Every '+Math.round(period())+' sec':'Off'};
 $('cycle').value=S.cycle;cyc();$('cycle').oninput=e=>{S.cycle=+e.target.value;changeAt=S.cycle?Math.min(changeAt>0?changeAt:1e9,period()):0;cyc();save()};
 $('shuf').onclick=shuffle;
-const big=on=>{app.classList.toggle('big',on);$('full').textContent=on?'Exit':'Full screen'};
+// full screen shows only the picture; a click brings the bar back, and it leaves again when unused
+const bare=on=>{clearTimeout(idleT);app.classList.toggle('idle',on);if(!on&&app.classList.contains('big'))idleT=setTimeout(()=>bare(true),4000)};
+const big=on=>{app.classList.toggle('big',on);bare(on);$('full').textContent=on?'Exit':'Full screen'};
 async function full(){if(app.classList.contains('big')){if(document.fullscreenElement)await document.exitFullscreen();big(false)}else{big(true);try{await app.requestFullscreen()}catch{}}}
 document.addEventListener('fullscreenchange',()=>big(!!document.fullscreenElement));
 $('full').onclick=full;cv.ondblclick=full;
 addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||/SELECT|INPUT/.test(e.target.tagName))return;const k=e.key.toLowerCase();
   if(k===' '){if(e.target.tagName==='BUTTON')return;e.preventDefault();$('play').click()}else if(k==='f')full();else if(k==='n')shuffle();else if(k==='escape'&&app.classList.contains('big'))full()});
-const poke=()=>{app.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>app.classList.contains('big')&&app.classList.add('idle'),2800)};
-for(const x of['pointermove','pointerdown','keydown'])addEventListener(x,poke);
+$('stage').onclick=()=>{if(app.classList.contains('big'))bare(!app.classList.contains('idle'))};
+for(const x of['pointermove','pointerdown','keydown','input'])$('bar').addEventListener(x,()=>{if(app.classList.contains('big')&&!app.classList.contains('idle'))bare(false)});
 addEventListener('dragover',e=>{e.preventDefault();app.classList.add('drop')});
 addEventListener('dragleave',e=>{if(!e.relatedTarget)app.classList.remove('drop')});
 addEventListener('drop',e=>{e.preventDefault();app.classList.remove('drop');add(e.dataTransfer.files)});
