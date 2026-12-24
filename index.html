@@ -47,7 +47,7 @@ h1{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(12px,env(s
 </style>
 <div id="bar">
 <div class="row"><button id="play">Play</button><button id="prev" aria-label="Previous track" disabled>Prev</button><button id="next" aria-label="Next track" disabled>Next</button><span id="name">Built-in loop</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in track" disabled hidden><span id="time" hidden></span><label class="vol">Volume<input id="vol" type="range" min="0" max="100" value="70"></label><button id="mic" aria-pressed="false" title="React to sound in the room">Mic</button><button id="open">Open music</button><input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" multiple hidden></div>
-<div class="row" id="mix"><label id="cyc">Cycle<input id="cycle" type="range" min="0" max="100" value="50" title="How often the look changes. Far left is off"><output id="every" for="cycle"></output></label><button id="shuf" title="Change the look now (N)">Next look</button><button id="full" title="Full screen (F)">Full screen</button></div>
+<div class="row" id="mix"><label id="cyc">Cycle<input id="cycle" type="range" min="0" max="100" value="50" title="How often the look changes. Far left is off"><output id="every" for="cycle"></output></label><button id="shuf" title="Change the look now (N)">Next look</button><button id="full" title="Full screen (F)">Full screen</button><button id="xr" aria-pressed="false" title="Open in XR glasses or a headset (X)">XR</button></div>
 </div></div>
 <script>{
 const $=i=>document.getElementById(i),app=$('app'),cv=$('gl');
@@ -194,18 +194,41 @@ void main(){vec2 d=texture(s,u).rg;vec2 b=textureLod(s,u,3.).rg*.5+textureLod(s,
  vec3 k=ramp(x);k=mix(k,mix(c[5]*x*1.5,c[4],x*x*.7),h*.8);
  vec2 v=u-.5;k*=1.-dot(v,v)*.5;
  k+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23))+t)*43758.5)-.5)/255.;o=vec4(k,1);}`;
+// XR: the picture wraps around the viewer on two shells, bright cores close and soft trails far, so it has real depth
+const DOME=`#version 300 es
+precision highp float;in vec2 u;out vec4 o;uniform sampler2D s;uniform vec3 c[6],eye;uniform mat3 rot;uniform vec4 pr;uniform float soft,lift,gain,clear;
+vec3 ramp(float x){x=clamp(x,0.,1.)*4.;vec3 r=mix(c[0],c[1],smoothstep(0.,1.,x));r=mix(r,c[2],smoothstep(1.,2.,x));r=mix(r,c[3],smoothstep(2.,3.,x));return mix(r,c[4],smoothstep(3.,4.,x));}
+vec3 shell(vec3 d,float R){float b=dot(eye,d);vec3 h=normalize(eye+d*(-b+sqrt(max(b*b-dot(eye,eye)+R*R,0.))));
+ float a=acos(clamp(-h.z,-1.,1.)),q=1.-exp(-a*gain);return vec3(h.xy/max(length(h.xy),1e-4)*q*.5+.5,1.-smoothstep(1.9,2.8,a));}
+vec2 look(vec3 q,float l){return textureLod(s,q.xy,l).rg*q.z;}
+void main(){vec3 d=normalize(rot*vec3((u*2.-1.+pr.zw)/pr.xy,-1.));vec3 n=shell(d,2.6),f=shell(d,8.);
+ vec2 A=look(n,0.),B=look(f,0.),G=look(f,3.)*.5+look(f,5.)*.5;float near=max(A.r-.45,0.),far=min(B.r,.45);
+ float i=near+far,g=A.g/(A.r+.02)*near+B.g/(B.r+.02)*far;i+=G.r*mix(.08,.34,soft);g+=G.g*mix(.08,.34,soft);
+ float x=1.-exp(-i*(1.25+lift*.2)),h=clamp(g/(i+.02),0.,1.);vec3 k=ramp(x);k=mix(k,mix(c[5]*x*1.5,c[4],x*x*.7),h*.8);
+ k=mix(k,max(k-c[0]-.012,0.)*1.12,clear);k=clamp(k+(fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5)-.5)/255.*(1.-clear),0.,1.);
+ o=vec4(k,mix(1.,max(k.r,max(k.g,k.b)),clear));}`;
+const DUST=`#version 300 es
+in vec2 a;in vec4 b;out vec2 q;out float g;uniform mat4 V,P;uniform vec3 at;uniform float t,swell;
+void main(){float w=b.x*6.2832+t*(.02+.05*b.w)*(b.z>.5?1.:-1.),r=(1.3+b.y*b.y*5.5)*(1.+swell*.18);
+ vec3 p=at+vec3(cos(w)*r,(b.z*2.-1.)*1.9+.25*sin(t*.3+b.w*20.),sin(w)*r);vec4 v=V*vec4(p,1.);float d=length(v.xyz);
+ q=a;g=(.25+swell)*(.4+.6*sin(t*(.5+b.w)+b.x*40.)*sin(t*.37+b.y*30.))*smoothstep(.5,1.1,d);
+ v.xy+=a*(.006+.014*b.w*b.w)*(1.+swell*.8);gl_Position=P*v;}`;
+const DUSTF=`#version 300 es
+precision highp float;in vec2 q;in float g;out vec4 o;uniform vec3 c;void main(){float e=max(exp(-dot(q,q)*4.)-.018,0.)*max(g,0.);vec3 k=c*e;o=vec4(k,max(k.r,max(k.g,k.b)));}`;
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+let xr=null,xrRef,xrLast=0,xrClear=0,xrGain=0,yaw=null,turning=false,mid=[0,0,0],swell=0,dustB;
 let P={},tex=[],fbo=[],W=0,H=0,pp=0,scale=1,half,quad,lb,buf=new Float32Array(5*12*300),raf=0,last=0,T=0,slow=0,lost=false;
 let fa=S.flow,fbn=S.flow,fm=1,sa=S.shape,sb=S.shape,sm=1,pal=COLORS[CN[S.color]].map(rgb),soft=SOFT[S.shape],changeAt=0;
 const period=()=>45*(4/45)**((S.cycle-1)/99); // seconds between looks
 changeAt=S.cycle?period():0;
 function prog(v,f){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
   gl.bindAttribLocation(p,0,'a');gl.bindAttribLocation(p,1,'b');gl.linkProgram(p);const u={};return{p,u:n=>u[n]??=gl.getUniformLocation(p,n)}}
-function setup(){half=gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float');P={warp:prog(VS,WARP),line:prog(LV,LF),show:prog(VS,SHOW)};
+function setup(){half=gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float');P={warp:prog(VS,WARP),line:prog(LV,LF),show:prog(VS,SHOW),dome:prog(VS,DOME),dust:prog(DUST,DUSTF)};
+  dustB=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,dustB);gl.bufferData(gl.ARRAY_BUFFER,Float32Array.from({length:4*420},Math.random),gl.STATIC_DRAW);
   quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);lb=gl.createBuffer();gl.enableVertexAttribArray(0);W=0;size()}
 function size(){
-  const d=Math.min(devicePixelRatio||1,2),cw=cv.clientWidth,ch=cv.clientHeight;if(!cw||!ch)return;
-  const f=Math.min(d,Math.sqrt(1.6e6/(cw*ch)))*scale,w=Math.max(2,Math.round(cw*f)),h=Math.max(2,Math.round(ch*f));if(w===W&&h===H)return;
+  const d=Math.min(devicePixelRatio||1,2),cw=cv.clientWidth,ch=cv.clientHeight;if(!xr&&(!cw||!ch))return;
+  const f=Math.min(d,Math.sqrt(1.6e6/(cw*ch)))*scale,w=xr?1024:Math.max(2,Math.round(cw*f)),h=xr?1024:Math.max(2,Math.round(ch*f));if(w===W&&h===H)return;
   const old=tex[pp],of=fbo[pp],ow=W,oh=H,had=W>0;W=cv.width=w;H=cv.height=h;const nt=[],nf=[];
   for(let i=0;i<2;i++){nt[i]=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,nt[i]);const lv=Math.floor(Math.log2(Math.max(w,h)))+1;
     gl.texStorage2D(gl.TEXTURE_2D,lv,half?gl.RGBA16F:gl.RGBA8,w,h);
@@ -262,6 +285,7 @@ function draw(dt){
   gl.bindBuffer(gl.ARRAY_BUFFER,lb);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0);gl.vertexAttribPointer(1,2,gl.FLOAT,false,20,12);
   const amt=(.2+.13*hit)*k*level;if(sm<1)shape(sa,amt*(1-sm),asp,T);shape(sb,amt*sm,asp,T);
   gl.disable(gl.BLEND);pp=to;gl.bindTexture(gl.TEXTURE_2D,tex[pp]);gl.generateMipmap(gl.TEXTURE_2D);
+  if(xr)return; // the headset draws its own views
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);p=P.show;gl.useProgram(p.p);gl.uniform3fv(p.u('c'),pal.flat());gl.uniform1f(p.u('t'),T%10);gl.uniform1f(p.u('lift'),hit);gl.uniform1f(p.u('soft'),soft);tri();
 }
 const other=(n,c)=>(c+1+Math.floor(Math.random()*(n-1)))%n;
@@ -272,11 +296,61 @@ function shuffle(){ // every shape gets a turn before any repeats
   changeAt=period();save();if(still&&!raf&&gl)for(let i=0;i<120;i++)draw(1/30)}
 let tick=0;
 function loop(now){
-  raf=0;if(lost)return;const real=(now-last)/1000;last=now;const dt=Math.min(.05,Math.max(.001,real));draw(dt);
+  raf=0;if(lost||xr)return;const real=(now-last)/1000;last=now;const dt=Math.min(.05,Math.max(.001,real));draw(dt);
   if(real<.5){slow+=(real-slow)*.04;if(slow>.03&&scale>.5&&now>4000){scale*=.8;slow=.016;size()}}
   if(++tick%12===0&&cur>=0&&!mic){$('time').textContent=fmt(el.currentTime)+' / '+fmt(el.duration);if(document.activeElement!==$('seek')||!held)$('seek').value=el.duration?el.currentTime/el.duration*1000:0}
   if(playing||!still)raf=requestAnimationFrame(loop)}
-function wake(){if(gl&&!raf){last=performance.now();raf=requestAnimationFrame(loop)}}
+function wake(){if(gl&&!raf&&!xr){last=performance.now();raf=requestAnimationFrame(loop)}}
+
+/* ---------- XR glasses and headsets ---------- */
+function xrFrame(now,frame){
+  if(!xr)return;xr.requestAnimationFrame(xrFrame);if(lost)return;
+  const dt=Math.min(.05,Math.max(.001,(now-xrLast)/1000));xrLast=now;
+  if(playing&&cur<0&&!mic)beat(); // page timers can be slowed down while glasses are in use
+  draw(dt*.8);swell+=(Math.min(1,bass*.7+hit*.5)*level-swell)*Math.min(1,dt*7);
+  const pose=frame.getViewerPose(xrRef);if(!pose||!pose.views.length)return;
+  const m=pose.transform.matrix,e=pose.transform.position,facing=Math.atan2(m[8],m[10]);
+  if(yaw===null){yaw=facing;mid=[e.x,e.y,e.z];const v=pose.views[0].projectionMatrix;xrGain=.545/(.55*Math.atan(1/Math.abs(v[0])))} // size the main shape to the field of view
+  // stays put in the room, then eases back in front once you have clearly turned away
+  const off=Math.atan2(Math.sin(facing-yaw),Math.cos(facing-yaw));if(Math.abs(off)>.75)turning=true;else if(Math.abs(off)<.06)turning=false;
+  if(turning)yaw+=off*(1-Math.exp(-dt*1.6));
+  mid=mid.map((v,i)=>v+([e.x,e.y,e.z][i]-v)*(1-Math.exp(-dt*.5)));
+  const layer=xr.renderState.baseLayer,cy=Math.cos(yaw),sy=Math.sin(yaw),flat=pal.flat();
+  gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.disable(gl.DEPTH_TEST);gl.clearColor(0,0,0,xrClear?0:1);gl.clear(gl.COLOR_BUFFER_BIT);
+  for(const view of pose.views){
+    const vp=layer.getViewport(view);if(!vp)continue;gl.viewport(vp.x,vp.y,vp.width,vp.height);
+    const M=view.transform.matrix,Q=view.projectionMatrix,un=(x,y,z)=>[x*cy-z*sy,y,x*sy+z*cy]; // room to picture space
+    let p=P.dome;gl.useProgram(p.p);gl.disable(gl.BLEND);gl.bindTexture(gl.TEXTURE_2D,tex[pp]);
+    gl.uniform3fv(p.u('c'),flat);gl.uniform3fv(p.u('eye'),un(M[12]-mid[0],M[13]-mid[1],M[14]-mid[2]));
+    gl.uniformMatrix3fv(p.u('rot'),false,[...un(M[0],M[1],M[2]),...un(M[4],M[5],M[6]),...un(M[8],M[9],M[10])]);
+    gl.uniform4f(p.u('pr'),Q[0],Q[5],Q[8],Q[9]);gl.uniform1f(p.u('soft'),soft);gl.uniform1f(p.u('lift'),hit);gl.uniform1f(p.u('gain'),xrGain);gl.uniform1f(p.u('clear'),xrClear);tri();
+    p=P.dust;gl.useProgram(p.p);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+    gl.uniformMatrix4fv(p.u('V'),false,view.transform.inverse.matrix);gl.uniformMatrix4fv(p.u('P'),false,Q);gl.uniform3fv(p.u('at'),mid);gl.uniform1f(p.u('t'),T);gl.uniform1f(p.u('swell'),swell);gl.uniform3fv(p.u('c'),pal[3]);
+    gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,dustB);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.FLOAT,false,0,0);gl.vertexAttribDivisor(1,1);
+    gl.drawArraysInstanced(gl.TRIANGLES,0,3,420);gl.vertexAttribDivisor(1,0);gl.disableVertexAttribArray(1);
+  }
+  gl.disable(gl.BLEND);gl.clearColor(0,0,0,1)}
+let xrMode=null,xrBusy=false;
+async function findXR(){ // glasses and passthrough first, closed headsets second
+  xrMode=null;for(const m of['immersive-ar','immersive-vr'])if(!xrMode&&await navigator.xr?.isSessionSupported(m).catch(()=>false))xrMode=m}
+if(navigator.xr){findXR();navigator.xr.addEventListener?.('devicechange',findXR)}
+async function toggleXR(){
+  if(xr){xr.end();return}if(xrBusy)return;
+  if(!gl||!xrMode){say('No XR glasses or headset found. Open this page in the browser on the glasses, then press XR.');return}
+  xrBusy=true;let ses;
+  try{
+    ses=await navigator.xr.requestSession(xrMode);if(!playing)start();
+    await gl.makeXRCompatible();for(let i=0;lost&&i<40;i++)await new Promise(f=>setTimeout(f,50));
+    ses.updateRenderState({baseLayer:new XRWebGLLayer(ses,gl,{antialias:false,depth:false,stencil:false,alpha:true})});
+    xrRef=await ses.requestReferenceSpace('local');
+    xrClear=xrMode==='immersive-ar'&&ses.environmentBlendMode!=='opaque'?1:0;yaw=null;turning=false;
+    ses.addEventListener('select',shuffle);ses.addEventListener('squeeze',()=>playing?stop():start());
+    ses.addEventListener('end',()=>{xr=null;xrUI();size();if(still&&!playing)draw(.016);wake()});
+    cancelAnimationFrame(raf);raf=0;xr=ses;size();xrLast=performance.now();say('');xrUI();ses.requestAnimationFrame(xrFrame)
+  }catch(e){ses?.end().catch(()=>{});xr=null;say(e.name==='NotAllowedError'?'XR was blocked. Allow it for this site in the browser, then press XR again.':"Couldn't start XR on this device.")}
+  xrBusy=false}
+function xrUI(){$('xr').setAttribute('aria-pressed',!!xr);$('xr').textContent=xr?'Exit XR':'XR'}
 
 /* ---------- keep the screen on while something is playing ---------- */
 let lock=null;
@@ -301,9 +375,9 @@ const bare=on=>{clearTimeout(idleT);app.classList.toggle('idle',on);if(!on&&app.
 const big=on=>{app.classList.toggle('big',on);bare(on);$('full').textContent=on?'Exit':'Full screen'};
 async function full(){if(app.classList.contains('big')){if(document.fullscreenElement)await document.exitFullscreen();big(false)}else{big(true);try{await app.requestFullscreen()}catch{}}}
 document.addEventListener('fullscreenchange',()=>big(!!document.fullscreenElement));
-$('full').onclick=full;cv.ondblclick=full;
+$('xr').onclick=toggleXR;$('full').onclick=full;cv.ondblclick=full;
 addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||/SELECT|INPUT/.test(e.target.tagName))return;const k=e.key.toLowerCase();
-  if(k===' '){if(e.target.tagName==='BUTTON')return;e.preventDefault();$('play').click()}else if(k==='f')full();else if(k==='n')shuffle();else if(k==='escape'&&app.classList.contains('big'))full()});
+  if(k===' '){if(e.target.tagName==='BUTTON')return;e.preventDefault();$('play').click()}else if(k==='f')full();else if(k==='n')shuffle();else if(k==='x')toggleXR();else if(k==='escape'&&app.classList.contains('big'))full()});
 $('stage').onclick=()=>{if(app.classList.contains('big'))bare(!app.classList.contains('idle'))};
 for(const x of['pointermove','pointerdown','keydown','input'])$('bar').addEventListener(x,()=>{if(app.classList.contains('big')&&!app.classList.contains('idle'))bare(false)});
 addEventListener('dragover',e=>{e.preventDefault();app.classList.add('drop')});

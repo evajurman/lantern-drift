@@ -7,7 +7,11 @@ Mic sound is analyzed live on the device. It is never recorded, played back or u
 ## Controls
 
 - **Cycle** sets how often the look changes; far left is off
-- `Space` play or pause, `N` next look, `F` full screen
+- `Space` play or pause, `N` next look, `F` full screen, `X` XR
+
+## XR
+
+On glasses or a headset with WebXR, open the page in its browser and press **XR**. See-through and passthrough devices show the visuals floating in the room; closed headsets surround you with them. Pinch, or pull the trigger, for the next look. Squeeze a controller grip to play or pause.
 
 ## Run it locally
 
