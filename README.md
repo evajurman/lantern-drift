@@ -33,6 +33,10 @@ On glasses or a headset with WebXR, open the page in its browser and press **XR*
 
 Forms, colors and styles drift through endless blends, each on its own clock, steering away from anything recent. **Cycle** sets the pace.
 
+## Lantern Helper (experiment)
+
+`helper/` is a small Android app that checks whether a device can share the sound other apps are playing, so the visuals could follow any music app. GitHub builds it on every change and puts the result on the [Releases page](https://github.com/evajurman/lantern-drift/releases/tag/helper). It records nothing and sends nothing.
+
 ## Run it locally
 
     python -m http.server 8000
