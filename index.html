@@ -224,7 +224,8 @@ vec3 form(int f,float j,float u){
  float n=mod(k,3.),R=.95+.12*n,m=.42+.26*n,q=s+t*(.35-.12*n)+k*.9,a=j*TAU+.9*sin(q)*(n-1.)+t*.1;
  float rr=R+m*cos(q);vec3 p=vec3(cos(a)*rr,m*1.5*sin(q),sin(a)*rr);p.yz=rot(.5+.3*sin(t*.13))*p.yz;return p;}
 const float FIT[6]=float[6](0.693,1.237,0.668,0.602,0.545,0.611); // measured, so every form fills the same space
-vec3 sized(int f,float j,float u){return form(f,j,u)*FIT[f];}
+const float FRONT[6]=float[6](-0.031,-0.081,0.474,0.309,0.055,-0.068); // and lines up its nearest edge, so none jumps closer or farther
+vec3 sized(int f,float j,float u){return form(f,j,u)*FIT[f]+vec3(0.,0.,FRONT[f]);}
 vec2 past(float j,float u){return texture(hist,vec2(.08+.55*fract(j*7.31)+u*.3,(head-1.5-u*46.-ago*14.)/64.)).rg;} // sound travels along the strand
 vec3 path(float j,float u){
  float e=smoothstep(0.,1.,clamp(mixf*1.5-j*.5,0.,1.));vec3 p=e<.001?sized(fa,j,u):e>.999?sized(fb,j,u):mix(sized(fa,j,u),sized(fb,j,u),e);
@@ -260,7 +261,7 @@ void main(){t=now;ago=0.;float j=(float(gl_InstanceID)+.5)/count,u=float(gl_Vert
 const STRANDF=`#version 300 es
 precision highp float;in float e,v,g,h,far;out vec4 o;uniform vec3 c[6];uniform float glow;
 void main(){vec3 k=h<.55?mix(c[2],c[3],h/.55):h<.8?c[3]:c[5];
- k=mix(k,c[2]*.75,smoothstep(2.,6.5,far)*.6);float dim=mix(1.15,.3,smoothstep(1.2,6.5,far)); // nearer is brighter and warmer
+ k=mix(k,c[2]*.75,smoothstep(2.,6.5,far)*.6);float dim=mix(1.15,.45,smoothstep(1.6,6.5,far)); // nearer is brighter and warmer
  if(glow>1.5){float a=exp(-e*e*5.)-.0067;k*=max(a,0.)*g*dim*.09;}
  else{float x=abs(e)/.62,b=sqrt(max(1.-x*x,0.));k=(k*(.6+.4*b)+c[4]*b*b*.5*g)*g*dim*.8*smoothstep(1.,.7,x);} // dark rim: a strand in front cuts a clean gap in the one behind
  k=min(k,1.);o=vec4(k,max(k.r,max(k.g,k.b)));}`;
@@ -271,7 +272,7 @@ void main(){int id=gl_InstanceID;float n=floor(float(id)/layers),lay=float(id)-n
  ago=(lay+float(gl_VertexID%2))/layers;t=now-ago*mix(SPAN[fa],SPAN[fb],mixf);vec3 p=path(j,u);
  p.xy=rot(ago*ago*.6*(fract(j*3.7)-.3))*p.xy;p*=1.+.26*ago*ago;
  float loose=ago*sqrt(ago);p+=loose*(.27*sin(p.yzx*2.9+vec3(0.,2.1,4.2)+now*.35)+.09*sin(p.zxy*6.7+vec3(1.3,3.7,.4)-now*.5+j*9.)); // older light curls and loosens like smoke
- vec4 D=cell(pull,j,u);vec3 c=(VM*vec4(p,1.)).xyz+turn*mix(D.xyz,cell(trail,j,u).xyz,smoothstep(0.,.9,ago)); // smoke follows a dragged strand late
+ vec4 D=cell(pull,j,u);vec3 lag=cell(trail,j,u).xyz-D.xyz;vec3 c=(VM*vec4(p,1.)).xyz+turn*(D.xyz+lag*(min(1.,.3/(length(lag)+1e-4))*smoothstep(0.,.9,ago))); // smoke follows a dragged strand late
  float d=length(c),en=past(j,u).g;e=ago;v=u;h=fract(j*5.77);far=d;
  g=mix(SMOKE[fa],SMOKE[fb],mixf)*(.2+1.2*en*en+.4*en)*(1.-.8*D.w)*smoothstep(.12,.5,d)*smoothstep(0.,.08,u)*smoothstep(1.,.92,u);gl_Position=P*vec4(c,1.);}`;
 const VEILF=`#version 300 es
@@ -296,8 +297,8 @@ void main(){t=now;ago=0.;float j=(floor(b.x*count)+.5)/count,u=fract(b.y+t*(.012
 const DUSTF=`#version 300 es
 precision highp float;in vec2 q;in float g;out vec4 o;uniform vec3 c;void main(){float e=max(exp(-dot(q,q)*4.)-.018,0.)*max(g,0.);vec3 k=c*e;o=vec4(k,max(k.r,max(k.g,k.b)));}`;
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
-let xr=null,xrRef,xrLast=0,xrClear=0,yaw=null,mid=[0,0,0],big3=1,swell=0,dustB,wireB,seen=false,sims=[],simAt=0,layers=8,pace=.012,histT,row=0,rowT=0,formA=0,formB=0,morph=1,queued=false;
-const FORMS=6,STRANDS=42,SEGS=260,VSEGS=120,SIZE=.55,histRow=new Float32Array(512);
+let xr=null,xrRef,xrLast=0,xrClear=0,yaw=null,mid=[0,0,0],big3=1,swell=0,dustB,wireB,seen=false,sims=[],simAt=0,layers=8,level3=0,pace=.012,histT,row=0,rowT=0,formA=0,formB=0,morph=1,queued=false;
+const FORMS=6,STRANDS=42,SEGS=260,VSEGS=120,SIZE=.46,histRow=new Float32Array(512);
 let P={},tex=[],fbo=[],W=0,H=0,pp=0,scale=1,half,quad,lb,buf=new Float32Array(5*12*300),raf=0,last=0,T=0,slow=0,lost=false;
 let fa=S.flow,fbn=S.flow,fm=1,sa=S.shape,sb=S.shape,sm=1,pal=COLORS[CN[S.color]].map(rgb),soft=SOFT[S.shape],changeAt=0;
 const period=()=>45*(4/45)**((S.cycle-1)/99); // seconds between looks
@@ -406,42 +407,50 @@ function grab(frame,now){
   if(a.length===2){const gap=Math.hypot(...a[0].p.map((v,i)=>v-a[1].p[i]));a[0].drag=a[1].drag=true;if(a[0].gap)big3=Math.min(3,Math.max(.15,big3*(gap/a[0].gap)));a[0].gap=gap}
   else if(a[0]){a[0].gap=0;if(a[0].drag)mid=mid.map((v,i)=>v+a[0].d[i]*3)}}
 // hands move strands all the time, no gesture needed; a held controller works too
-const JOINTS=[['wrist',.085],['middle-finger-phalanx-proximal',.13],['thumb-tip',.055],['index-finger-tip',.055],['middle-finger-tip',.055],['ring-finger-tip',.05],['pinky-finger-tip',.05]];
-const palms=new Map();let wakes=[],handPts=[],lastPts=new Map();
-const wire=new Float32Array(70000);let wn=0;
-const line=(a,b,g)=>{if(wn>wire.length-48)return;for(const[p,q,s]of[[a,b,1],[a,b,-1],[b,a,1],[a,b,-1],[b,a,1],[b,a,-1]]){wire.set([p[0],p[1],p[2],s,q[0],q[1],q[2],g],wn);wn+=8}};
-function loop3(at,x,y,r,n,g){let q;const out=[];for(let i=0;i<=n;i++){const a=i/n*6.2832,c=Math.cos(a)*r,s=Math.sin(a)*r,p=at.map((v,k)=>v+x[k]*c+y[k]*s);if(i)line(q,p,g);out.push(q=p)}return out}
-function drawHand(js){ // joints come in a fixed order: wrist, 4 for the thumb, 5 for each finger
-  const at=i=>js[i]&&[js[i].m[12],js[i].m[13],js[i].m[14]];
-  const ring=i=>{const j=js[i];return j&&loop3(at(i),j.m.slice(0,3),j.m.slice(4,7),Math.max(.005,j.r*.95),6,.6)};
-  const rings=js.map((_,i)=>ring(i)),join=(a,b,g)=>{if(js[a]&&js[b])line(at(a),at(b),g)};
-  for(const[s,e]of[[1,4],[5,9],[10,14],[15,19],[20,24]]){join(0,s,.7);for(let i=s;i<e;i++)if(rings[i]&&rings[i+1])for(let k=0;k<6;k++)line(rings[i][k],rings[i+1][k],.85)}
-  for(const[a,b]of[[5,10],[10,15],[15,20],[6,11],[11,16],[16,21],[1,5],[2,6]])join(a,b,.7)}
-// reaching out stretches the hand: at your side it matches yours, at arm's length it is close to a meter further and a little bigger
-function stretch(palm,eye){
-  const o=[eye.x,eye.y-.22,eye.z],d=palm.map((v,i)=>v-o[i]),l=Math.hypot(...d)||1,x=Math.min(1.1,8*Math.max(0,l-.27)**2),k=1+x*.75;
-  return{k,go:q=>q.map((v,i)=>palm[i]+d[i]/l*x+(v-palm[i])*k)}}
+// everything here runs every frame with hands in view, so it writes straight into fixed arrays instead of making new lists
+const TOUCH=[[0,.085],[11,.13],[4,.055],[9,.055],[14,.055],[19,.05],[24,.05]]; // joint number, size
+const CHAINS=[[1,4],[5,9],[10,14],[15,19],[20,24]],WEB=[[5,10],[10,15],[15,20],[6,11],[11,16],[16,21],[1,5],[2,6]];
+const palms=new Map(),bones=new Map();let wakes=[],hn=0,wn=0;
+const wire=new Float32Array(48*1100),handA=new Float32Array(72),wasA=new Float32Array(54),handKey=new Array(18),lastAt=new Map();
+const HEX=Array.from({length:7},(_,i)=>[Math.cos(i*Math.PI/3),Math.sin(i*Math.PI/3)]),ringP=new Float32Array(25*21);
+function line(ax,ay,az,bx,by,bz,g){
+  if(wn>wire.length-48)return;const w=wire;let n=wn;
+  for(let i=0;i<6;i++){const f=i===2||i>3;
+    w[n]=f?bx:ax;w[n+1]=f?by:ay;w[n+2]=f?bz:az;w[n+3]=i<2?(i?-1:1):i===2?1:i===3?-1:i===4?1:-1;w[n+4]=f?ax:bx;w[n+5]=f?ay:by;w[n+6]=f?az:bz;w[n+7]=g;n+=8}
+  wn=n}
+function circle(c,x,y,r,n,g){let px,py,pz;for(let i=0;i<=n;i++){const a=i/n*6.2832,k=Math.cos(a)*r,s=Math.sin(a)*r,qx=c[0]+x[0]*k+y[0]*s,qy=c[1]+x[1]*k+y[1]*s,qz=c[2]+x[2]*k+y[2]*s;if(i)line(px,py,pz,qx,qy,qz,g);px=qx;py=qy;pz=qz}}
+function readHand(frame,src){ // all 25 joints in one call where the browser can
+  let b=bones.get(src);if(!b)bones.set(src,b={sp:[...src.hand.values()],m:new Float32Array(400),r:new Float32Array(25).fill(.008)});
+  try{if(frame.fillPoses){if(!frame.fillPoses(b.sp,xrRef,b.m))return null;frame.fillJointRadii?.(b.sp,b.r)}
+    else for(let i=0;i<25;i++){const q=frame.getJointPose(b.sp[i],xrRef);if(!q)return null;b.m.set(q.transform.matrix,i*16);b.r[i]=q.radius||.008}}catch{return null}
+  return b.m[12]===b.m[12]?b:null}
+function drawHand(b,k){
+  const m=b.m,p=(i,j)=>line(m[i*16+12],m[i*16+13],m[i*16+14],m[j*16+12],m[j*16+13],m[j*16+14],.7);
+  for(let i=0;i<25;i++){const o=i*16,r=Math.max(.005,(b.r[i]||.008)*k*.95);
+    for(let h=0;h<7;h++){const n=i*21+h*3,x=HEX[h][0]*r,y=HEX[h][1]*r;for(let a=0;a<3;a++)ringP[n+a]=m[o+12+a]+m[o+a]*x+m[o+4+a]*y;if(h)line(ringP[n-3],ringP[n-2],ringP[n-1],ringP[n],ringP[n+1],ringP[n+2],.6)}}
+  for(const[s,e]of CHAINS){p(0,s);for(let i=s;i<e;i++)for(let h=0;h<6;h++){const n=i*21+h*3;line(ringP[n],ringP[n+1],ringP[n+2],ringP[n+21],ringP[n+22],ringP[n+23],.85)}}
+  for(const[a,c]of WEB)p(a,c)}
+function touchAt(x,y,z,R,key){if(hn>=18)return;const n=hn*4;handA[n]=x;handA[n+1]=y;handA[n+2]=z;handA[n+3]=R;handKey[hn++]=key}
 function feel(frame,dt,eye){
-  handPts=[];wn=0;wakes=wakes.filter(w=>(w.a+=dt)<1.6);
+  hn=0;wn=0;for(let i=wakes.length;i--;)if((wakes[i].a+=dt)>1.3)wakes.splice(i,1);
   for(const src of xr.inputSources){
-    if(src.targetRayMode==='screen')continue;let palm=null;
-    let wrist=null,far={k:1,go:q=>q};
-    {const sp=src.hand?.get('middle-finger-phalanx-proximal'),q=sp&&frame.getJointPose?frame.getJointPose(sp,xrRef)?.transform.position:null,at=q?[q.x,q.y,q.z]:src.gripSpace&&spot(frame,src);if(at)far=stretch(at,eye)}
-    if(src.hand&&frame.getJointPose){const js=[...src.hand.values()].map(sp=>{const q=frame.getJointPose(sp,xrRef);if(!q)return null;const m=Array.from(q.transform.matrix);[m[12],m[13],m[14]]=far.go([m[12],m[13],m[14]]);return{m,r:(q.radius||.008)*far.k}});if(js.some(Boolean)){seen=true;drawHand(js)}}
-    if(src.hand&&frame.getJointPose)for(const[n,R]of JOINTS){const sp=src.hand.get(n),q=sp&&frame.getJointPose(sp,xrRef)?.transform.position;if(q){const at=far.go([q.x,q.y,q.z]);handPts.push([...at,R*far.k*1.15,src.handedness+n]);if(n==='wrist')wrist=at;if(R===.13)palm=at}}
-    else if(src.gripSpace&&(palm=spot(frame,src))){palm=far.go(palm);handPts.push([...palm,.14*far.k,src.handedness]);seen=true;for(const[x,y]of[[[1,0,0],[0,1,0]],[[0,1,0],[0,0,1]],[[0,0,1],[1,0,0]]])loop3(palm,x,y,.045,12,.9)} // no finger data: a wire ball
-    if(wrist&&palm){const d=wrist.map((v,i)=>v-palm[i]),l=Math.hypot(...d)||1;for(const k of[.11,.22])handPts.push([...wrist.map((v,i)=>v+d[i]/l*k*far.k),.08*far.k,src.handedness+k])} // the forearm behind it
-    if(!palm){palms.delete(src);continue}
-    const h=palms.get(src);if(!h){palms.set(src,{p:palm,v:[0,0,0],n:0});continue}
-    const k=Math.min(1,dt*14);h.v=h.v.map((v,i)=>v+((palm[i]-h.p[i])/dt-v)*k);h.p=palm;h.n-=dt;
-    const speed=Math.hypot(...h.v);
-    if(speed>.18&&h.n<=0){h.n=.2;const f=.13*Math.min(speed,1.6)/speed;wakes.push({p:palm,v:h.v.map(v=>v*f),a:0});if(wakes.length>16)wakes.shift()}}
-  for(const w of wakes){ // ripples spread from where a hand passed, facing the way it moved
-    const l=Math.hypot(...w.v)||1,d=w.v.map(v=>v/l),k=Math.abs(d[1])<.9?[0,1,0]:[1,0,0],X=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-    let x=X(d,k);const n=Math.hypot(...x);x=x.map(v=>v/n);const y=X(d,x),f=Math.max(0,1-w.a/1.3);if(f)for(const o of[0,.05])loop3(w.p,x,y,.07+w.a*.2+o,28,f*f*(o?.35:.6))}
-  handPts.length=Math.min(handPts.length,18);
-  for(const h of handPts){const w=lastPts.get(h[4]);h.was=w&&Math.hypot(w[0]-h[0],w[1]-h[1],w[2]-h[2])<.45?w:h}
-  lastPts=new Map(handPts.map(h=>[h[4],h]))}
+    if(src.targetRayMode==='screen')continue;
+    const b=src.hand&&readHand(frame,src),m=b&&b.m,palm=b?[m[188],m[189],m[190]]:src.gripSpace&&spot(frame,src);
+    if(!palm){palms.delete(src);continue}seen=true;
+    // reaching out stretches the hand: at your side it matches yours, at arm's length it is over a meter further and a little bigger
+    const dx=palm[0]-eye.x,dy=palm[1]-eye.y+.22,dz=palm[2]-eye.z,l=Math.hypot(dx,dy,dz)||1,x=Math.min(1.4,10*Math.max(0,l-.27)**2)/l,k=1+x*l*.6,g=[palm[0]+dx*x,palm[1]+dy*x,palm[2]+dz*x];
+    if(b){for(let i=12;i<400;i+=16)for(let a=0;a<3;a++)m[i+a]=g[a]+(m[i+a]-palm[a])*k;
+      drawHand(b,k);for(const[i,R]of TOUCH)touchAt(m[i*16+12],m[i*16+13],m[i*16+14],R*k*1.15,src.handedness+i);
+      const ax=m[12]-g[0],ay=m[13]-g[1],az=m[14]-g[2],n=k/(Math.hypot(ax,ay,az)||1);for(const f of[.11,.22])touchAt(m[12]+ax*n*f,m[13]+ay*n*f,m[14]+az*n*f,.08*k,src.handedness+f)} // the forearm behind it
+    else{touchAt(...g,.14*k,src.handedness);circle(g,[1,0,0],[0,1,0],.045,12,.9);circle(g,[0,1,0],[0,0,1],.045,12,.9);circle(g,[0,0,1],[1,0,0],.045,12,.9)} // no finger data: a wire ball
+    const h=palms.get(src);if(!h){palms.set(src,{p:g,v:[0,0,0],n:0});continue}
+    const e=Math.min(1,dt*14);for(let a=0;a<3;a++)h.v[a]+=((g[a]-h.p[a])/dt-h.v[a])*e;h.p=g;h.n-=dt;
+    if(h.n<=0&&Math.hypot(...h.v)>.35){h.n=.26;const s=Math.hypot(...h.v),d=h.v.map(v=>v/s),u=Math.abs(d[1])<.9?[0,1,0]:[1,0,0],X=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+      let q=X(d,u);const n=Math.hypot(...q);q=q.map(v=>v/n);wakes.push({p:g,x:q,y:X(d,q),a:0});if(wakes.length>6)wakes.shift()}}
+  for(const w of wakes){const f=1-w.a/1.3;circle(w.p,w.x,w.y,.07+w.a*.2,24,f*f*.6)} // ripples spread from where a hand passed
+  for(let i=0;i<hn;i++){const n=i*4,o=i*3,w=lastAt.get(handKey[i]),ok=w&&w.f===tick-1&&Math.hypot(w[0]-handA[n],w[1]-handA[n+1],w[2]-handA[n+2])<.6;
+    for(let a=0;a<3;a++)wasA[o+a]=ok?w[a]:handA[n+a];const v=w||[0,0,0];for(let a=0;a<3;a++)v[a]=handA[n+a];v.f=tick;if(!w)lastAt.set(handKey[i],v)}
+  tick++}
 function xrFrame(now,frame){
   if(!xr)return;xr.requestAnimationFrame(xrFrame);if(lost)return;
   const dt=Math.min(.05,Math.max(.001,(now-xrLast)/1000));xrLast=now;
@@ -450,11 +459,11 @@ function xrFrame(now,frame){
   if(morph<1&&(morph=Math.min(1,morph+dt/2.8))===1&&queued){queued=false;shuffle()}
   const pose=frame.getViewerPose(xrRef);if(!pose)return;
   const m=pose.transform.matrix,e=pose.transform.position;
-  if(yaw===null){yaw=Math.atan2(m[8],m[10]);mid=[e.x-Math.sin(yaw)*1.1,e.y-.05,e.z-Math.cos(yaw)*1.1]} // starts within arm's reach
+  if(yaw===null){yaw=Math.atan2(m[8],m[10]);mid=[e.x-Math.sin(yaw)*1.75,e.y-.06,e.z-Math.cos(yaw)*1.75]} // the whole thing fits in front of you, within the ghost hands' reach
   grab(frame,now);feel(frame,dt,e);
   const c=Math.cos(yaw)*big3,n=Math.sin(yaw)*big3,model=[c,0,-n,0,0,big3,0,0,n,0,c,0,...mid,1];
   // if frames run long, thin the smoke before anything stutters
-  pace+=(dt-pace)*.02;if(pace>.0195&&layers>3){layers=layers>5?5:3;pace=.012}
+  pace+=(dt-pace)*.04;if(pace>1.3/(xr.frameRate||72)&&level3<3){level3++;layers=[8,7,5,3][level3];pace=.6/(xr.frameRate||72)}
   const layer=xr.renderState.baseLayer,flat=pal.flat(),ease=morph*morph*(3-2*morph);
   gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.depthMask(true);gl.clearColor(0,0,0,xrClear?0:1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.bindTexture(gl.TEXTURE_2D,histT);
@@ -463,11 +472,10 @@ function xrFrame(now,frame){
     gl.uniform1i(p.u('hist'),0);gl.uniform1i(p.u('pull'),1);gl.uniform1i(p.u('trail'),2);if(rot)gl.uniformMatrix3fv(p.u('turn'),false,rot)};
   {const A=sims[simAt],B=sims[1-simAt],p=P.sim;gl.bindFramebuffer(gl.FRAMEBUFFER,B.f);gl.viewport(0,0,96,STRANDS);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
     const put=x=>{for(const i of[1,2,3]){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,x&&x[[0,0,2,1][i]])}gl.activeTexture(gl.TEXTURE0)};put(A.t);
-    shared(p,model,model);gl.uniform1i(p.u('vel'),3);gl.uniform1f(p.u('dt'),Math.min(dt,.03));gl.uniform1i(p.u('hands'),handPts.length);
-    if(handPts.length){gl.uniform4fv(p.u('hand'),handPts.flatMap(h=>h.slice(0,4)));gl.uniform3fv(p.u('was'),handPts.flatMap(h=>h.was.slice(0,3)))}
+    shared(p,model,model);gl.uniform1i(p.u('vel'),3);gl.uniform1f(p.u('dt'),Math.min(dt,.03));gl.uniform1i(p.u('hands'),hn);if(hn){gl.uniform4fv(p.u('hand'),handA);gl.uniform3fv(p.u('was'),wasA)}
     tri();simAt=1-simAt;put(B.t);gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.enable(gl.DEPTH_TEST)}
   for(const view of pose.views){
-    const vp=layer.getViewport(view);if(!vp)continue;gl.viewport(vp.x,vp.y,vp.width,vp.height);
+    if(level3)view.requestViewportScale?.([1,.85,.75,.65][level3]);const vp=layer.getViewport(view);if(!vp)continue;gl.viewport(vp.x,vp.y,vp.width,vp.height);
     const VM=mul(view.transform.inverse.matrix,model),Q=view.projectionMatrix,I=view.transform.inverse.matrix;
     rot=[I[0],I[1],I[2],I[4],I[5],I[6],I[8],I[9],I[10]];
     let p=P.strand;shared(p,VM,Q);gl.uniform3fv(p.u('c'),flat);gl.uniform1f(p.u('segs'),SEGS);
@@ -500,7 +508,7 @@ async function toggleXR(){
     const lay=new XRWebGLLayer(ses,gl,{antialias:true,depth:true,stencil:false,alpha:true});if('fixedFoveation'in lay)lay.fixedFoveation=.5; // less work at the edges of view
     ses.updateRenderState({baseLayer:lay});
     xrRef=await ses.requestReferenceSpace('local');
-    xrClear=xrMode==='immersive-ar'&&ses.environmentBlendMode!=='opaque'?1:0;yaw=null;big3=SIZE;morph=1;queued=false;formA=formB=Math.floor(Math.random()*FORMS);holds.clear();palms.clear();lastPts.clear();calm();layers=8;pace=.012;wakes=[];seen=false;
+    xrClear=xrMode==='immersive-ar'&&ses.environmentBlendMode!=='opaque'?1:0;yaw=null;big3=SIZE;morph=1;queued=false;formA=formB=Math.floor(Math.random()*FORMS);holds.clear();palms.clear();lastAt.clear();bones.clear();calm();layers=8;level3=0;pace=.012;wakes=[];seen=false;
     ses.addEventListener('selectstart',e=>holds.set(e.inputSource,{t:performance.now(),far:0,d:[0,0,0]}));
     ses.addEventListener('selectend',e=>{const h=holds.get(e.inputSource);holds.delete(e.inputSource);if(h&&!h.drag)shuffle()});ses.addEventListener('squeeze',()=>playing?stop():start());
     ses.addEventListener('end',()=>{xr=null;holds.clear();if(!seen)say("XR couldn't see your hands. Allow hand tracking for this site in the browser, then press XR again.");xrUI();size();if(still&&!playing)draw(.016);wake()});
