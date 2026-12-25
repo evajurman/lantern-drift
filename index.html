@@ -212,9 +212,9 @@ vec3 form(int f,float j,float u){
   float ring=floor(mod(k,4.)),e=.35+ring*.27,ph=j*TAU*4.+ring*.6;
   vec4 q=vec4(cos(e)*cos(s+ph),cos(e)*sin(s+ph),sin(e)*cos(s),sin(e)*sin(s));
   q.xw=rot(t*.17)*q.xw;q.yz=rot(t*.11)*q.yz;return q.xyz/(1.28-q.w)*.85;}
- if(f==2){ // braided cables streaming past on both sides
-  float b=floor(mod(k,6.)),z=mix(-5.,4.,u),h=z*1.15+b*TAU/6.-t*.45,w=k*2.4+z*2.2+t*.5,rr=.10+.09*sin(k*1.7);
-  return vec3(1.25*sin(h)+rr*cos(w),.8*sin(h*2.)+rr*sin(w),z);}
+ if(f==2){ // braided cables running side to side across the view
+  float b=floor(mod(k,6.)),x=mix(-1.9,1.9,u),h=x*1.9+b*TAU/6.-t*.45,w=k*2.4+x*2.6+t*.5,rr=.11+.09*sin(k*1.7);
+  return vec3(x,.72*sin(h)+rr*cos(w),.62*sin(h*2.)+rr*sin(w));}
  if(f==3){ // two families of spirals trading inside for outside
   float d=mod(k,2.)*2.-1.,y=(u*2.-1.)*1.9,a=d*(u*TAU*1.25+t*.22)+j*TAU,r=.5+.2*y*y+.24*sin(y*3.6+t*.3+d*1.57);
   vec3 p=vec3(cos(a)*r,y,sin(a)*r);p.xy=rot(.45*sin(t*.12))*p.xy;return p;}
@@ -223,9 +223,11 @@ vec3 form(int f,float j,float u){
  // a fountain that rises through its own middle, spills over and dives back in
  float n=mod(k,3.),R=.95+.12*n,m=.42+.26*n,q=s+t*(.35-.12*n)+k*.9,a=j*TAU+.9*sin(q)*(n-1.)+t*.1;
  float rr=R+m*cos(q);vec3 p=vec3(cos(a)*rr,m*1.5*sin(q),sin(a)*rr);p.yz=rot(.5+.3*sin(t*.13))*p.yz;return p;}
+const float FIT[6]=float[6](0.693,1.237,0.668,0.602,0.545,0.611); // measured, so every form fills the same space
+vec3 sized(int f,float j,float u){return form(f,j,u)*FIT[f];}
 vec2 past(float j,float u){return texture(hist,vec2(.08+.55*fract(j*7.31)+u*.3,(head-1.5-u*46.-ago*14.)/64.)).rg;} // sound travels along the strand
 vec3 path(float j,float u){
- float e=smoothstep(0.,1.,clamp(mixf*1.5-j*.5,0.,1.));vec3 p=e<.001?form(fa,j,u):e>.999?form(fb,j,u):mix(form(fa,j,u),form(fb,j,u),e);
+ float e=smoothstep(0.,1.,clamp(mixf*1.5-j*.5,0.,1.));vec3 p=e<.001?sized(fa,j,u):e>.999?sized(fb,j,u):mix(sized(fa,j,u),sized(fb,j,u),e);
  float w=past(j,u).r*smoothstep(0.,.08,u)*smoothstep(1.,.92,u);
  return p*(1.+.09*swell)+normalize(p+vec3(.11,.17,.05))*w*.085;}
 // how far each point has been pulled from its place, in real meters (w: how close a hand is); see SIM
@@ -263,7 +265,7 @@ void main(){vec3 k=h<.55?mix(c[2],c[3],h/.55):h<.8?c[3]:c[5];
  else{float x=abs(e)/.62,b=sqrt(max(1.-x*x,0.));k=(k*(.6+.4*b)+c[4]*b*b*.5*g)*g*dim*.8*smoothstep(1.,.7,x);} // dark rim: a strand in front cuts a clean gap in the one behind
  k=min(k,1.);o=vec4(k,max(k.r,max(k.g,k.b)));}`;
 // trails: each strand sweeps out a thin sheet as it moves, fading from bright edge to smoke, finely lined like brushed silk
-const VEIL=PATH+`const float SPAN[6]=float[6](4.2,6.5,3.6,5.5,8.,4.6),SMOKE[6]=float[6](.66,.64,1.15,1.35,.46,2.5); // slower forms remember longer, so all of them trail
+const VEIL=PATH+`const float SPAN[6]=float[6](4.2,6.5,3.6,5.5,8.,4.6),SMOKE[6]=float[6](.85,.72,.85,1.5,.2,2.5); // slower forms remember longer, so all of them trail
 uniform float segs,layers;out float e,g,h,far,v;
 void main(){int id=gl_InstanceID;float n=floor(float(id)/layers),lay=float(id)-n*layers,j=(n+.5)/count,u=float(gl_VertexID/2)/segs;
  ago=(lay+float(gl_VertexID%2))/layers;t=now-ago*mix(SPAN[fa],SPAN[fb],mixf);vec3 p=path(j,u);
