@@ -6,7 +6,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>Lantern Drift</title>
-<meta name="description" content="A full-screen music visualizer in the spirit of early-2000s desktop music players. Open your own audio files, use the microphone, or play the built-in synth loop, and glowing waveforms smear, swirl and drift with the sound. Fine threads, sparks, halos and spirals melt into one another, and one Cycle slider sets how often the look changes, or stops it. Also known as a WebGL audio visualizer, screensaver or feedback visual.">
+<meta name="description" content="A full-screen music visualizer in the spirit of early-2000s desktop music players. Open your own audio files, use the microphone, or play three built-in synth tracks, and glowing waveforms smear, swirl and drift with the sound. Fine threads, sparks, halos and spirals melt into one another, and one Cycle slider sets how often the look changes, or stops it. Also known as a WebGL audio visualizer, screensaver or feedback visual.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0b0709;--bar:#21161b;--line:#4a343d;--ink:#f7ece4;--dim:#c4aeb0;--hot:#ff8f6b}
@@ -32,7 +32,7 @@ h1{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(12px,env(s
 #app.big #bar{position:absolute;left:0;right:0;bottom:0;transition:opacity .3s,visibility .3s}
 #app.big.idle #bar,#app.big.idle h1{opacity:0;visibility:hidden}
 </style>
-<div id="stage"><canvas id="gl" aria-label="Glowing shapes that move with the music"></canvas><h1>Lantern Drift</h1><p id="msg" role="status">Press play for the built-in loop, open your own music, or use the mic</p></div>
+<div id="stage"><canvas id="gl" aria-label="Glowing shapes that move with the music"></canvas><h1>Lantern Drift</h1><p id="msg" role="status">Press play for the built-in music, open your own, or use the mic</p></div>
 <style>
 #bar{background:var(--bar);padding:10px max(16px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:grid;gap:10px}
 .row{display:flex;gap:10px;align-items:center}
@@ -46,7 +46,7 @@ h1{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(12px,env(s
 @media(max-height:480px){#mix{display:none}}
 </style>
 <div id="bar">
-<div class="row"><button id="play">Play</button><button id="prev" aria-label="Previous track" disabled>Prev</button><button id="next" aria-label="Next track" disabled>Next</button><span id="name">Built-in loop</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in track" disabled hidden><span id="time" hidden></span><label class="vol">Volume<input id="vol" type="range" min="0" max="100" value="70"></label><button id="mic" aria-pressed="false" title="React to sound in the room">Mic</button><button id="open">Open music</button><input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" multiple hidden></div>
+<div class="row"><button id="play">Play</button><button id="prev" aria-label="Previous track">Prev</button><button id="next" aria-label="Next track">Next</button><span id="name">Lantern</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in track" disabled hidden><span id="time" hidden></span><label class="vol">Volume<input id="vol" type="range" min="0" max="100" value="70"></label><button id="mic" aria-pressed="false" title="React to sound in the room">Mic</button><button id="open">Open music</button><input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" multiple hidden></div>
 <div class="row" id="mix"><label id="cyc">Cycle<input id="cycle" type="range" min="0" max="100" value="50" title="How often the look changes. Far left is off"><output id="every" for="cycle"></output></label><button id="shuf" title="Change the look now (N)">Next look</button><button id="full" title="Full screen (F)">Full screen</button><button id="xr" aria-pressed="false" title="Open in XR glasses or a headset (X)">XR</button></div>
 </div></div>
 <script>{
@@ -68,11 +68,11 @@ const CN=Object.keys(COLORS);
 let saved={};try{saved=JSON.parse(localStorage.getItem('lantern')||'{}')||{}}catch{}
 const S={flow:0,shape:6,color:0,cycle:50};
 for(const[k,n]of[['flow',FLOWS.length],['shape',SHAPES.length],['color',CN.length]])if(Number.isInteger(saved[k])&&saved[k]>=0&&saved[k]<n)S[k]=saved[k];
-if(saved.cycle>=0&&saved.cycle<=100)S.cycle=saved.cycle;else if(saved.hold)S.cycle=0;if(saved.vol>=0&&saved.vol<=100)$('vol').value=saved.vol;
-const save=()=>{try{localStorage.setItem('lantern',JSON.stringify({...S,vol:+$('vol').value}))}catch{}};
+if(saved.cycle>=0&&saved.cycle<=100)S.cycle=saved.cycle;else if(saved.hold)S.cycle=0;if([0,1,2].includes(saved.tune))S.tune=saved.tune;if(saved.vol>=0&&saved.vol<=100)$('vol').value=saved.vol;
+const save=()=>{try{localStorage.setItem('lantern',JSON.stringify({...S,tune,vol:+$('vol').value}))}catch{}};
 
 /* ---------- sound ---------- */
-let ac,bus,out,anL,anR,el,playing=false,list=[],cur=-1,timer,step=0,nextT=0,echo,noise,url,mic=null,split,micIn;
+let ac,bus,out,anL,anR,el,song,tune=0,playing=false,list=[],cur=-1,timer,step=0,nextT=0,echo,noise,url,mic=null,split,micIn;
 function initAudio(){
   if(ac)return;
   ac=new(window.AudioContext||window.webkitAudioContext)();
@@ -84,39 +84,65 @@ function initAudio(){
   el=new Audio();ac.createMediaElementSource(el).connect(bus);
   el.onended=()=>track(cur+1);
   el.onerror=()=>{if(cur>=0){say("This browser can't play that file. Try an MP3 or WAV.");stop()}};
-  echo=ac.createDelay(1);echo.delayTime.value=60/92*.75;const fb=ac.createGain();fb.gain.value=.42;
-  echo.connect(fb);fb.connect(echo);echo.connect(bus);
-  noise=ac.createBuffer(1,ac.sampleRate*.2,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
 }
 const setVol=()=>{if(out)out.gain.value=($('vol').value/100)**2};
 const hz=m=>440*2**((m-69)/12);
-function tone(t,m,len,type,g,cut,pan,wet){
+/* Three original tracks, played live from oscillators and noise. Each has its own output, so changing track fades the old one out. */
+function newSong(){
+  hush();const T=TUNES[tune];song=ac.createGain();const lim=ac.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=8;lim.attack.value=.004;lim.release.value=.16;
+  song.gain.value=T.gain;song.connect(lim);lim.connect(bus);song.end=lim;
+  echo=ac.createDelay(2);echo.delayTime.value=60/T.bpm*T.echo[0];const fb=ac.createGain(),lp=ac.createBiquadFilter();fb.gain.value=T.echo[1];lp.frequency.value=T.echo[2];
+  echo.connect(lp);lp.connect(fb);fb.connect(echo);lp.connect(song);
+  song.dirt=ac.createWaveShaper();song.dirt.curve=Float32Array.from({length:1025},(_,i)=>Math.tanh((i/512-1)*9));song.dirt.oversample='2x';const d=ac.createGain();d.gain.value=.3;song.dirt.connect(d);d.connect(song);
+  step=0;nextT=ac.currentTime+.06}
+function hush(){if(!song)return;const o=song;song=null;o.gain.cancelScheduledValues(ac.currentTime);o.gain.setTargetAtTime(0,ac.currentTime,.12);setTimeout(()=>o.end.disconnect(),1200)}
+function tone(t,m,len,type,g,cut,pan,wet,o2={}){
   const o=ac.createOscillator(),f=ac.createBiquadFilter(),a=ac.createGain(),p=ac.createStereoPanner();
-  o.type=type;o.frequency.value=hz(m);o.detune.value=pan*9;f.frequency.value=cut;p.pan.value=pan;
-  const at=Math.min(.6,len*.25);
-  a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(g,t+(len>1?at:.008));a.gain.exponentialRampToValueAtTime(.0008,t+len);
-  o.connect(f);f.connect(a);a.connect(p);p.connect(bus);if(wet)p.connect(echo);o.start(t);o.stop(t+len+.05);
+  o.type=type;o.frequency.value=hz(m);o.detune.value=pan*9;f.frequency.setValueAtTime(cut,t);if(o2.q)f.Q.value=o2.q;if(o2.to)f.frequency.exponentialRampToValueAtTime(o2.to,t+len*.8);p.pan.value=pan;
+  const at=o2.rise||(len>1?Math.min(.6,len*.25):.008);
+  a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(g,t+at);a.gain.exponentialRampToValueAtTime(.0008,t+len);
+  o.connect(f);f.connect(a);a.connect(p);p.connect(o2.dirt?song.dirt:song);if(wet)p.connect(echo);o.start(t);o.stop(t+len+.05);
 }
-const CH=[[45,57,60,64,71],[41,57,60,65,67],[48,55,60,64,74],[43,55,59,62,69]],ARP=[1,3,2,4,3,1,4,2,3,4,1,3,2,4,3,2];
-function beat(){
-  const s16=60/92/4;
-  while(nextT<ac.currentTime+.15){
-    const t=nextT,s=step%16,bar=Math.floor(step/16),c=CH[Math.floor(bar/2)%4],lay=bar%16;
+function thump(t,g,from,to,len){const o=ac.createOscillator(),a=ac.createGain();o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+len*.38);
+  a.gain.setValueAtTime(g,t);a.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(a);a.connect(song);o.start(t);o.stop(t+len+.03)}
+function hiss(t,g,type,freq,len,pan=0,rise=0){const n=ac.createBufferSource(),f=ac.createBiquadFilter(),a=ac.createGain(),p=ac.createStereoPanner();n.buffer=noise;n.loop=true;f.type=type;f.frequency.value=freq;p.pan.value=pan;
+  a.gain.setValueAtTime(rise?.0001:g,t);if(rise)a.gain.linearRampToValueAtTime(g,t+rise);a.gain.exponentialRampToValueAtTime(.0008,t+len);n.connect(f);f.connect(a);a.connect(p);p.connect(song);n.start(t,Math.random());n.stop(t+len+.03)}
+const pick=(n,k)=>{const x=Math.sin(n*127.1+k*311.7)*43758.5453;return x-Math.floor(x)}; // the same "random" choices every time
+const TUNES=[
+ {name:'Lantern',bpm:92,gain:1,echo:[.75,.42,9000],play(t,step,s16){ // the original loop
+    const CH=[[45,57,60,64,71],[41,57,60,65,67],[48,55,60,64,74],[43,55,59,62,69]],ARP=[1,3,2,4,3,1,4,2,3,4,1,3,2,4,3,2];
+    const s=step%16,bar=Math.floor(step/16),c=CH[Math.floor(bar/2)%4],lay=bar%16;
     if(s===0&&bar%2===0)c.slice(1).forEach((m,i)=>tone(t,m,s16*34,'sawtooth',.045,700,i%2?.7:-.7));
     if([0,3,8,11].includes(s))tone(t,c[0]-12+(s===11?12:0),.42,'triangle',.34,900,0);
     if(lay>=1)tone(t,c[ARP[s]]+(s%5===0?24:12),.28,'square',.05,2200,Math.sin(step*.7)*.8,true);
-    if(lay>=2&&(s%8===0||s===14&&bar%4===3)){
-      const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(42,t+.12);
-      g.gain.setValueAtTime(.6,t);g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(g);g.connect(bus);o.start(t);o.stop(t+.35)}
-    if(lay>=3&&s%4===2){const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();n.buffer=noise;f.type='highpass';f.frequency.value=6500;
-      g.gain.setValueAtTime(.1,t);g.gain.exponentialRampToValueAtTime(.001,t+.07);n.connect(f);f.connect(g);g.connect(bus);n.start(t);n.stop(t+.1)}
-    step++;nextT+=s16}
-}
+    if(lay>=2&&(s%8===0||s===14&&bar%4===3))thump(t,.6,130,42,.32);
+    if(lay>=3&&s%4===2)hiss(t,.1,'highpass',6500,.07)}},
+ {name:'Tidewater',bpm:63,gain:.95,echo:[1.5,.55,2600],play(t,step,s16){ // softer: slow swells, glassy bells, surf, a heartbeat now and then
+    const CH=[[38,57,61,64,66],[35,54,57,61,66],[43,54,59,62,69],[40,55,59,62,66],[42,57,61,64,69],[43,57,59,62,66]],BELL=[74,76,78,81,83,85,88];
+    const s=step%16,bar=Math.floor(step/16),c=CH[Math.floor(bar/2)%6],half=step%32;
+    if(half===0){c.slice(1).forEach((m,i)=>{tone(t,m,s16*42,'triangle',.085,520,i%2?.6:-.6,false,{rise:s16*11,to:900});tone(t+.05,m+12,s16*38,'sine',.022,2400,i%2?-.8:.8,true,{rise:s16*14})});
+      hiss(t+s16*4,.035,'lowpass',620,s16*26,Math.sin(bar)*.5,s16*12)}
+    if(half===0||half===20)tone(t,c[0],s16*14,'sine',.3,400,0,false,{rise:.14});
+    if(bar>=1&&pick(step,1)<(s%4===0?.42:.13)){const m=BELL[Math.floor(pick(step,2)*7)],p=pick(step,3)*1.6-.8;tone(t,m,2.6,'sine',.075,5000,p,true);tone(t,m+19,.7,'sine',.014,8000,p,true)}
+    if(bar%8>=4&&(s===0||s===3))thump(t,s?.13:.2,74,40,.4)}},
+ {name:'Livewire',bpm:136,gain:.62,echo:[.75,.34,3800],play(t,step,s16){ // harsher: overdriven bass, four on the floor, a squelching line and metal
+    const s=step%16,bar=Math.floor(step/16),lay=bar%24,root=[28,28,29,28,31,28,34,33][Math.floor(bar/2)%8],drop=lay>=20&&lay<22;
+    const B=[1,0,1,1,0,1,0,1,1,0,1,0,1,1,0,1],SQ=[0,12,0,1,12,0,7,0,13,0,12,3,0,12,1,10];
+    if(B[s]&&!drop)tone(t,root+(s===7||s===13?12:0),s16*1.15,'sawtooth',.42,700+1500*(.5+.5*Math.sin(step*.049)),0,false,{dirt:true,q:5,to:320});
+    if(s%4===0&&!drop){thump(t,.62,210,48,.22);hiss(t,.3,'highpass',2500,.018)}
+    if(lay>=2&&(s===4||s===12)){hiss(t,.6,'bandpass',2100,.18);thump(t,.2,330,170,.1)}
+    if(lay>=1)hiss(t,s%4===2?.24:.1,'highpass',8200,s%4===2?.1:.03,s%2?.4:-.4);
+    if(lay>=4)tone(t,root+24+SQ[(s+bar%3*5)%16],s16*.95,'sawtooth',.2,1100+3600*(.5+.5*Math.sin(step*.021)),Math.sin(step*.5)*.5,s%3===0,{q:13,to:320});
+    if(lay>=8&&(s===0||s===6||s===11)&&bar%2)[0,1,7].forEach((n,i)=>tone(t,root+36+n,.16,'square',.2,4200,i-1,true,{dirt:true,to:1100}));
+    if(lay>=22&&bar%2)hiss(t,.05+.12*s/16,'bandpass',900+s*240,s16) // build back up
+    else if(drop&&s===0)tone(t,root+12,s16*15,'sawtooth',.12,300,0,true,{rise:s16*8,to:2600,q:6})}}];
+function beat(until=ac.currentTime+.15){if(!song)return;const T=TUNES[tune],s16=60/T.bpm/4;while(nextT<until){T.play(nextT,step,s16);step++;nextT+=s16}}
 const say=t=>{$('msg').textContent=t};
-function ui(){awake();$('play').textContent=playing?'Pause':'Play';$('prev').disabled=$('next').disabled=list.length<2;$('seek').disabled=cur<0;$('seek').hidden=$('time').hidden=cur<0||!!mic;$('mic').setAttribute('aria-pressed',!!mic);$('mic').textContent=mic?'Mic is on':'Mic';$('name').textContent=mic?'Listening to the room':cur<0?'Built-in loop':list[cur].name.replace(/\.[^.]+$/,'')}
+function ui(){awake();$('play').textContent=playing?'Pause':'Play';$('seek').disabled=cur<0;$('seek').hidden=$('time').hidden=cur<0||!!mic;$('mic').setAttribute('aria-pressed',!!mic);$('mic').textContent=mic?'Mic is on':'Mic';$('name').textContent=mic?'Listening to the room':cur<0?TUNES[tune].name:list[cur].name.replace(/\.[^.]+$/,'')}
 async function start(){
   micOff();try{initAudio();await ac.resume();
-    if(cur>=0)await el.play();else{clearInterval(timer);nextT=Math.max(nextT,ac.currentTime+.06);timer=setInterval(beat,40);beat()}
+    if(cur>=0)await el.play();else{clearInterval(timer);if(!song)newSong();nextT=Math.max(nextT,ac.currentTime+.06);timer=setInterval(()=>beat(),40);beat()}
     playing=true;say('');wake()}catch(e){if(e.name!=='AbortError')say("Couldn't start the sound. Press play again, or try another file.")}
   ui()}
 function micOff(){if(!mic)return;const m=mic;mic=null;micIn.disconnect();m.getTracks().forEach(t=>t.stop())}
@@ -131,7 +157,11 @@ async function micOn(){
   }catch(e){say(e.name==='NotFoundError'?'No microphone found on this device.':e.name==='NotAllowedError'?"Microphone is blocked. Allow it for this site in your browser or app settings, then press Mic again.":"Couldn't start the microphone. Another app may be using it.")}
   $('mic').disabled=false;ui()}
 function stop(){playing=false;micOff();clearInterval(timer);el?.pause();ac?.suspend();ui()}
-function track(i){if(!list.length)return;clearInterval(timer);cur=(i+list.length)%list.length;if(url)URL.revokeObjectURL(url);el.src=url=URL.createObjectURL(list[cur]);start()}
+function skip(d){ // the built-in tracks come first, then any files you opened
+  const n=TUNES.length,all=n+list.length,at=((cur<0?tune:n+cur)+d+all)%all;
+  if(at>=n){track(at-n);return}
+  el?.pause();cur=-1;tune=at;if(ac)hush();save();if(playing||mic)start();else ui()}
+function track(i){if(!list.length)return;clearInterval(timer);if(ac)hush();cur=(i+list.length)%list.length;if(url)URL.revokeObjectURL(url);el.src=url=URL.createObjectURL(list[cur]);start()}
 function add(files){const a=[...files].filter(f=>/^audio|^video/.test(f.type)||/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name));
   if(!a.length){say('No audio files there. MP3, M4A, WAV, OGG and FLAC work in most browsers.');return}initAudio();const at=list.length;list.push(...a);track(at)}
 const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
@@ -239,16 +269,16 @@ vec4 cell(sampler2D s,float j,float u){ // smooth curve through the simulated po
 vec3 at(float j,float u){return (VM*vec4(path(j,u),1.)).xyz+turn*cell(pull,j,u).xyz;}
 `;
 // strand physics, once per frame for all 42 x 96 points: hands catch and carry strands, tension brings the rest along, then they drift home
-const SIM=PATH+`uniform sampler2D vel;uniform vec4 hand[18];uniform vec3 was[18];uniform int hands;uniform float dt;
+const SIM=PATH+`uniform sampler2D vel;uniform vec4 hand[18];uniform vec3 was[18];uniform float grip[18];uniform int hands;uniform float dt;
 layout(location=0) out vec4 oD;layout(location=1) out vec4 oV;layout(location=2) out vec4 oT;
 void main(){ivec2 q=ivec2(gl_FragCoord.xy),l=ivec2(max(q.x-1,0),q.y),r=ivec2(min(q.x+1,95),q.y);t=now;ago=0.;
  vec3 D=texelFetch(pull,q,0).xyz,V=texelFetch(vel,q,0).xyz,T=texelFetch(trail,q,0).xyz,base=(VM*vec4(path((float(q.y)+.5)/count,float(q.x)/95.),1.)).xyz;
  V+=(170.*(texelFetch(pull,l,0).xyz+texelFetch(pull,r,0).xyz-2.*D)-1.5*D)*dt;
  V+=((texelFetch(vel,l,0).xyz+texelFetch(vel,r,0).xyz)*.5-V)*(1.-exp(-dt*9.));V*=exp(-dt*.8);D+=V*dt;float near=0.;
- for(int i=0;i<hands;i++){vec3 h=hand[i].xyz,m=h-was[i],X=base+D;float R=hand[i].w;
+ for(int i=0;i<hands;i++){vec3 h=hand[i].xyz,m=h-was[i],X=base+D;float R=hand[i].w,G=grip[i];R*=mix(.6,1.,G); // open hand 0: slips through with a light stir. closed hand 1: holds on
   vec3 c=was[i]+m*clamp(dot(X-was[i],m)/max(dot(m,m),1e-7),0.,1.),d=X-c;float e=length(d)+1e-4,w=1.-smoothstep(R*.8,R*2.,e); // the whole sweep since last frame, so fast hands don't skip through
-  vec3 go=m/dt;go*=min(1.,3.5/(length(go)+1e-4));D+=(h-c)*w+d/e*max(R-e,0.)*.6;
-  V+=(go-V)*(1.-exp(-dt*(40.*w+6.*exp(-e*e/(R*R*7.)))));near=max(near,exp(-max(e-R,0.)*16.));}
+  vec3 go=m/dt;go*=min(1.,3.5/(length(go)+1e-4));D+=((h-c)*w+d/e*max(R-e,0.)*.6)*G*G+d/e*max(R-e,0.)*.05*(1.-G);
+  V+=(go-V)*(1.-exp(-dt*(40.*w*G*G+mix(.9,7.,G)*exp(-e*e/(R*R*7.)))));near=max(near,exp(-max(e-R,0.)*16.));}
  float n=length(D);if(n>1.5)D*=1.5/n;if(!(n<50.)){D=vec3(0.);V=vec3(0.);T=vec3(0.);}
  oD=vec4(D,near);oV=vec4(V,0.);oT=vec4(T+(D-T)*(1.-exp(-dt*.85)),0.);}`;
 const STRAND=PATH+`uniform float glow,segs;out float e,v,g,h;out float far;
@@ -381,6 +411,7 @@ function shuffle(){ // every shape gets a turn before any repeats
   if(!bag.length)bag=SHAPES.map((_,i)=>i).filter(i=>i!==S.shape).sort(()=>Math.random()-.5);
   fa=fbn;fbn=S.flow=other(FLOWS.length,S.flow);fm=0;sa=sb;sb=S.shape=bag.pop();sm=0;S.color=other(CN.length,S.color);
   changeAt=period();save();if(still&&!raf&&gl)for(let i=0;i<120;i++)draw(1/30)}
+tune=S.tune||0;$('name').textContent=TUNES[tune].name;
 let tick=0;
 function loop(now){
   raf=0;if(lost||xr)return;const real=(now-last)/1000;last=now;const dt=Math.min(.05,Math.max(.001,real));draw(dt);
@@ -411,7 +442,7 @@ function grab(frame,now){
 const TOUCH=[[0,.085],[11,.13],[4,.055],[9,.055],[14,.055],[19,.05],[24,.05]]; // joint number, size
 const CHAINS=[[1,4],[5,9],[10,14],[15,19],[20,24]],WEB=[[5,10],[10,15],[15,20],[6,11],[11,16],[16,21],[1,5],[2,6]];
 const palms=new Map(),bones=new Map();let wakes=[],hn=0,wn=0;
-const wire=new Float32Array(48*1100),handA=new Float32Array(72),wasA=new Float32Array(54),handKey=new Array(18),lastAt=new Map();
+const wire=new Float32Array(48*1100),handA=new Float32Array(72),wasA=new Float32Array(54),gripA=new Float32Array(18),handKey=new Array(18),lastAt=new Map();
 const HEX=Array.from({length:7},(_,i)=>[Math.cos(i*Math.PI/3),Math.sin(i*Math.PI/3)]),ringP=new Float32Array(25*21);
 function line(ax,ay,az,bx,by,bz,g){
   if(wn>wire.length-48)return;const w=wire;let n=wn;
@@ -424,13 +455,17 @@ function readHand(frame,src){ // all 25 joints in one call where the browser can
   try{if(frame.fillPoses){if(!frame.fillPoses(b.sp,xrRef,b.m))return null;frame.fillJointRadii?.(b.sp,b.r)}
     else for(let i=0;i<25;i++){const q=frame.getJointPose(b.sp[i],xrRef);if(!q)return null;b.m.set(q.transform.matrix,i*16);b.r[i]=q.radius||.008}}catch{return null}
   return b.m[12]===b.m[12]?b:null}
-function drawHand(b,k){
-  const m=b.m,p=(i,j)=>line(m[i*16+12],m[i*16+13],m[i*16+14],m[j*16+12],m[j*16+13],m[j*16+14],.7);
+function drawHand(b,k,G){ // glows brighter as it closes, so you can see when it will hold
+  const lit=.5+.75*G;
+  const m=b.m,p=(i,j)=>line(m[i*16+12],m[i*16+13],m[i*16+14],m[j*16+12],m[j*16+13],m[j*16+14],.7*lit);
   for(let i=0;i<25;i++){const o=i*16,r=Math.max(.005,(b.r[i]||.008)*k*.95);
-    for(let h=0;h<7;h++){const n=i*21+h*3,x=HEX[h][0]*r,y=HEX[h][1]*r;for(let a=0;a<3;a++)ringP[n+a]=m[o+12+a]+m[o+a]*x+m[o+4+a]*y;if(h)line(ringP[n-3],ringP[n-2],ringP[n-1],ringP[n],ringP[n+1],ringP[n+2],.6)}}
-  for(const[s,e]of CHAINS){p(0,s);for(let i=s;i<e;i++)for(let h=0;h<6;h++){const n=i*21+h*3;line(ringP[n],ringP[n+1],ringP[n+2],ringP[n+21],ringP[n+22],ringP[n+23],.85)}}
+    for(let h=0;h<7;h++){const n=i*21+h*3,x=HEX[h][0]*r,y=HEX[h][1]*r;for(let a=0;a<3;a++)ringP[n+a]=m[o+12+a]+m[o+a]*x+m[o+4+a]*y;if(h)line(ringP[n-3],ringP[n-2],ringP[n-1],ringP[n],ringP[n+1],ringP[n+2],.6*lit)}}
+  for(const[s,e]of CHAINS){p(0,s);for(let i=s;i<e;i++)for(let h=0;h<6;h++){const n=i*21+h*3;line(ringP[n],ringP[n+1],ringP[n+2],ringP[n+21],ringP[n+22],ringP[n+23],.85*lit)}}
   for(const[a,c]of WEB)p(a,c)}
-function touchAt(x,y,z,R,key){if(hn>=18)return;const n=hn*4;handA[n]=x;handA[n+1]=y;handA[n+2]=z;handA[n+3]=R;handKey[hn++]=key}
+// how closed a hand is, 0 flat to 1 fist: fingertips come back toward the wrist as fingers curl
+const far3=(m,a,b)=>Math.hypot(m[a*16+12]-m[b*16+12],m[a*16+13]-m[b*16+13],m[a*16+14]-m[b*16+14]);
+function curl(m){let t=0,k=0;for(const i of[9,14,19,24]){t+=far3(m,i,0);k+=far3(m,i-3,0)}return Math.min(1,Math.max(0,(1.74-t/(k||1))/.34))}
+function touchAt(x,y,z,R,key,G){if(hn>=18)return;gripA[hn]=G;const n=hn*4;handA[n]=x;handA[n+1]=y;handA[n+2]=z;handA[n+3]=R;handKey[hn++]=key}
 function feel(frame,dt,eye){
   hn=0;wn=0;for(let i=wakes.length;i--;)if((wakes[i].a+=dt)>1.3)wakes.splice(i,1);
   for(const src of xr.inputSources){
@@ -439,10 +474,11 @@ function feel(frame,dt,eye){
     if(!palm){palms.delete(src);continue}seen=true;
     // reaching out stretches the hand: at your side it matches yours, at arm's length it is over a meter further and a little bigger
     const dx=palm[0]-eye.x,dy=palm[1]-eye.y+.22,dz=palm[2]-eye.z,l=Math.hypot(dx,dy,dz)||1,x=Math.min(1.4,10*Math.max(0,l-.27)**2)/l,k=1+x*l*.6,g=[palm[0]+dx*x,palm[1]+dy*x,palm[2]+dz*x];
-    if(b){for(let i=12;i<400;i+=16)for(let a=0;a<3;a++)m[i+a]=g[a]+(m[i+a]-palm[a])*k;
-      drawHand(b,k);for(const[i,R]of TOUCH)touchAt(m[i*16+12],m[i*16+13],m[i*16+14],R*k*1.15,src.handedness+i);
-      const ax=m[12]-g[0],ay=m[13]-g[1],az=m[14]-g[2],n=k/(Math.hypot(ax,ay,az)||1);for(const f of[.11,.22])touchAt(m[12]+ax*n*f,m[13]+ay*n*f,m[14]+az*n*f,.08*k,src.handedness+f)} // the forearm behind it
-    else{touchAt(...g,.14*k,src.handedness);circle(g,[1,0,0],[0,1,0],.045,12,.9);circle(g,[0,1,0],[0,0,1],.045,12,.9);circle(g,[0,0,1],[1,0,0],.045,12,.9)} // no finger data: a wire ball
+    if(b){const want=holds.get(src)?.drag?0:curl(m),G=b.G=(b.G??want)+(want-(b.G??want))*Math.min(1,dt*(want<(b.G??want)?22:12)); // lets go faster than it grabs; carrying the sculpture never snags strands
+      for(let i=12;i<400;i+=16)for(let a=0;a<3;a++)m[i+a]=g[a]+(m[i+a]-palm[a])*k;
+      drawHand(b,k,G);for(const[i,R]of TOUCH)touchAt(m[i*16+12],m[i*16+13],m[i*16+14],R*k*1.15,src.handedness+i,G);
+      const ax=m[12]-g[0],ay=m[13]-g[1],az=m[14]-g[2],n=k/(Math.hypot(ax,ay,az)||1);for(const f of[.11,.22])touchAt(m[12]+ax*n*f,m[13]+ay*n*f,m[14]+az*n*f,.08*k,src.handedness+f,G*.5)} // the forearm behind it
+    else{touchAt(...g,.14*k,src.handedness,holds.get(src)?.drag?0:1);circle(g,[1,0,0],[0,1,0],.045,12,.9);circle(g,[0,1,0],[0,0,1],.045,12,.9);circle(g,[0,0,1],[1,0,0],.045,12,.9)} // no finger data: a wire ball
     const h=palms.get(src);if(!h){palms.set(src,{p:g,v:[0,0,0],n:0});continue}
     const e=Math.min(1,dt*14);for(let a=0;a<3;a++)h.v[a]+=((g[a]-h.p[a])/dt-h.v[a])*e;h.p=g;h.n-=dt;
     if(h.n<=0&&Math.hypot(...h.v)>.35){h.n=.26;const s=Math.hypot(...h.v),d=h.v.map(v=>v/s),u=Math.abs(d[1])<.9?[0,1,0]:[1,0,0],X=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -472,7 +508,7 @@ function xrFrame(now,frame){
     gl.uniform1i(p.u('hist'),0);gl.uniform1i(p.u('pull'),1);gl.uniform1i(p.u('trail'),2);if(rot)gl.uniformMatrix3fv(p.u('turn'),false,rot)};
   {const A=sims[simAt],B=sims[1-simAt],p=P.sim;gl.bindFramebuffer(gl.FRAMEBUFFER,B.f);gl.viewport(0,0,96,STRANDS);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
     const put=x=>{for(const i of[1,2,3]){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,x&&x[[0,0,2,1][i]])}gl.activeTexture(gl.TEXTURE0)};put(A.t);
-    shared(p,model,model);gl.uniform1i(p.u('vel'),3);gl.uniform1f(p.u('dt'),Math.min(dt,.03));gl.uniform1i(p.u('hands'),hn);if(hn){gl.uniform4fv(p.u('hand'),handA);gl.uniform3fv(p.u('was'),wasA)}
+    shared(p,model,model);gl.uniform1i(p.u('vel'),3);gl.uniform1f(p.u('dt'),Math.min(dt,.03));gl.uniform1i(p.u('hands'),hn);if(hn){gl.uniform4fv(p.u('hand'),handA);gl.uniform3fv(p.u('was'),wasA);gl.uniform1fv(p.u('grip'),gripA)}
     tri();simAt=1-simAt;put(B.t);gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.enable(gl.DEPTH_TEST)}
   for(const view of pose.views){
     if(level3)view.requestViewportScale?.([1,.85,.75,.65][level3]);const vp=layer.getViewport(view);if(!vp)continue;gl.viewport(vp.x,vp.y,vp.width,vp.height);
@@ -528,7 +564,7 @@ document.addEventListener('visibilitychange',awake);
 let held=false,idleT;
 $('play').onclick=()=>playing?stop():start();
 $('mic').onclick=micOn;$('open').onclick=()=>$('file').click();$('file').onchange=e=>{add(e.target.files);e.target.value=''};
-$('prev').onclick=()=>track(cur-1);$('next').onclick=()=>track(cur+1);
+$('prev').onclick=()=>skip(-1);$('next').onclick=()=>skip(1);
 $('seek').onpointerdown=()=>held=true;addEventListener('pointerup',()=>held=false);
 $('seek').onchange=e=>{if(el?.duration)el.currentTime=e.target.value/1000*el.duration};
 $('vol').oninput=()=>{setVol();save()};
