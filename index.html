@@ -388,7 +388,8 @@ vec3 coil(vec3 p,float j,float u,float much){ // the spiral is drawn, not simula
  int f=int(c.z+.5);float s1=fract(j*77.7),way=fract(j*31.3)<.5?-1.:1.,y=clamp(.55+(s1-.5)*.22+x*.4,0.,1.)*3.;int i=min(int(y),2),b=f*4;float q=y-float(i);
  vec3 t0=normalize(fing[b+min(i+1,3)].xyz-fing[b+max(i-1,0)].xyz),t1=normalize(fing[b+min(i+2,3)].xyz-fing[b+i].xyz),T=normalize(mix(t0,t1,q));
  vec4 A=mix(fing[b+i],fing[b+i+1],q);vec3 X=side[f/5];X=normalize(X-T*dot(X,T));vec3 Y=cross(T,X);
- float th=s1*TAU+way*(now*.45+x*kWind*.5*TAU*c.y),R=A.w*(1.28+.5*s1)+A.w*1.5*(1.-c.y);
+ float th=s1*TAU+way*(now*.45+x*kWind*.5*TAU*c.y),R=A.w*(1.28+.5*s1)*(1.+.3*loud+.22*lit*sin(x*22.-run*4.+s1*TAU))+A.w*1.5*(1.-c.y); // the loops swell with the volume and ripple with the strand's own pitch
+
  wound=much*c.y*(1.-smoothstep(.45,1.,abs(x)));return mix(p,(look*vec4(A.xyz+(X*cos(th)+Y*sin(th))*R,1.)).xyz,wound*wound*(3.-2.*wound));}
 float crowd(float j,float v){ // same number of points, bunched where the loops are
  vec4 c=hold(j);float a=clamp(c.x-SPAN3,0.,1.),b=clamp(c.x+SPAN3,0.,1.),m=mix(b-a,.62,c.y*step(.004,c.y)),l=(1.-m)*a/max(a+1.-b,1e-4);
@@ -408,21 +409,22 @@ void main(){ivec2 q=ivec2(gl_FragCoord.xy),l=ivec2(max(q.x-1,0),q.y),r=ivec2(min
   V+=(go-V)*(1.-exp(-dt*(40.*w*G*G+mix(.9,7.,G)*exp(-e*e/(R*R*7.)))));near=max(near,exp(-max(e-R,0.)*16.));}
  float n=length(D);if(n>1.5)D*=1.5/n;if(!(n<50.)){D=vec3(0.);V=vec3(0.);T=vec3(0.);}
  oD=vec4(D,near);oV=vec4(V,0.);oT=vec4(T+(D-T)*(1.-exp(-dt*.85)),0.);}`;
-const STRAND=PATH+`uniform float glow,segs;out float e,v,g,h;out float far;
+const STRAND=PATH+`uniform float glow,segs;out float e,v,g,h;out float far,wd;
 void main(){t=now;ago=0.;float j=(float(gl_InstanceID)+.5)/count,u=float(gl_VertexID/2)/segs,sd=float(gl_VertexID%2)*2.-1.,E=.5/segs;
  float q0=u;u=crowd(j,q0);vec3 a=at(j,crowd(j,q0-E)),b=at(j,crowd(j,q0+E)),c=(a+b)*.5; /* halfway is as good as working out a third point, and a third cheaper */
  float d=length(c);vec3 n=normalize(cross(b-a,c)+1e-7);float env=loud;
  float w=max(.0017*kScale*(.6+.9*fract(j*13.7))*(1.+env*1.2),d*.0012)*smoothstep(.1,.35,d);w=shown(j)*kThick*mix(1.,mix(.5,.8,wound),kClose)*min(w,d*.0034)*mix(.62,1.,smoothstep(.05,.4,env)); // near or quiet strands stay fine, not bars
- float side=length(cross(normalize(b-a+1e-7),c/d));c+=n*sd*w*(glow>1.5?mix(1.,glow,smoothstep(.05,.5,side)):kBody);e=sd;v=u;h=fract(j*5.77);far=d;g=shown(j)*((.42+.5*env+1.85*env*env)*(1.+.4*lit)+.55*cell(pull,j,u).w)*smoothstep(.1,.4,d)*mix(1.,smoothstep(0.,.06,u)*smoothstep(1.,.94,u),.85)*(1.+.9*wound)*mix(1.,mix(.42,1.5,wound),kClose);
+ float side=length(cross(normalize(b-a+1e-7),c/d));c+=n*sd*w*(glow>1.5?mix(1.,glow,smoothstep(.05,.5,side)):kBody);e=sd;v=u;h=fract(j*5.77);far=d;g=shown(j)*((.42+.5*env+1.85*env*env)*(1.+.4*lit)+.55*cell(pull,j,u).w)*smoothstep(.1,.4,d)*mix(1.,smoothstep(0.,.06,u)*smoothstep(1.,.94,u),.85)*mix(1.,mix(.42,1.15-.3*loud,wound),kClose);wd=wound;
  gl_Position=P*vec4(c,1.);}`;
 const STRANDF=`#version 300 es
-precision highp float;in float e,v,g,h,far;out vec4 o;uniform vec3 c[6];uniform float glow,kLine,kGlow,kDash,now;
+precision highp float;in float e,v,g,h,far,wd;out vec4 o;uniform vec3 c[6];uniform float glow,kLine,kGlow,kDash,now;
 void main(){vec3 k=h<.55?mix(c[2],c[3],h/.55):h<.8?c[3]:c[5];
+ k=mix(k,mix(mix(c[2],c[3],h),c[5],smoothstep(.3,.95,.5+.5*sin(v*70.-now*2.4+h*40.))),wd*.85); // around a finger the look's own colors travel along the loops
  k=mix(k,c[2]*.75,smoothstep(2.,6.5,far)*.6);float dim=mix(1.15,.45,smoothstep(1.6,6.5,far)); // nearer is brighter and warmer
- if(glow>1.5){float a=exp(-e*e*5.)-.0067;k*=max(a,0.)*g*dim*.09*kGlow;}
- else{float x=abs(e)/.62,b=sqrt(max(1.-x*x,0.));k=(k*(.6+.4*b)+c[4]*b*b*.5*g)*g*dim*.8*kLine*smoothstep(1.,.7,x);} // dark rim: a strand in front cuts a clean gap in the one behind
+ if(glow>1.5){float a=exp(-e*e*5.)-.0067;k*=max(a,0.)*g*dim*.09*kGlow*(1.-.75*wd); /* loops lie close together, so their glow must not add up to white */}
+ else{float x=abs(e)/.62,b=sqrt(max(1.-x*x,0.));k=(k*(.6+.4*b)+c[4]*b*b*.5*g*(1.-.92*wd))*g*dim*.8*kLine*smoothstep(1.,.7,x);} // dark rim: a strand in front cuts a clean gap in the one behind
  k*=mix(1.,1.9*smoothstep(.15,.6,sin(v*75.-now*3.5+h*40.)*.5+.5),kDash);
- k=min(k,1.);o=vec4(k,max(k.r,max(k.g,k.b)));}`;
+ k=mix(min(k,1.),k/max(1.,max(k.r,max(k.g,k.b))),wd);o=vec4(k,max(k.r,max(k.g,k.b)));}`; // too bright turns white elsewhere, but keeps its color on a finger
 // trails: each strand sweeps out a thin sheet as it moves, fading from bright edge to smoke, finely lined like brushed silk
 const VEIL=PATH+`const float SPAN[6]=float[6](4.2,6.5,3.6,5.5,8.,4.6),SMOKE[6]=float[6](.85,.72,.85,1.5,.2,2.5); // slower forms remember longer, so all of them trail
 uniform float segs,layers;out float e,g,h,far,v;
@@ -432,7 +434,7 @@ void main(){int id=gl_InstanceID;float n=floor(float(id)/layers),lay=float(id)-n
  float loose=ago*sqrt(ago);p+=loose*kCurl*(.27*sin(p.yzx*2.9+vec3(0.,2.1,4.2)+now*.35)+.09*sin(p.zxy*6.7+vec3(1.3,3.7,.4)-now*.5+j*9.)); // older light curls and loosens like smoke
  vec4 D=cell(pull,j,u);vec3 lag=cell(trail,j,u).xyz-D.xyz;vec3 c=(VM*vec4(p,1.)).xyz+turn*(D.xyz+lag*(min(1.,.18*kScale/(length(lag)+1e-4))*smoothstep(0.,.9,ago)));c=coil(c,j,u,(1.-ago)*(1.-ago)); // smoke follows a dragged strand late
  float d=length(c),en=loud*(1.+.25*lit);e=ago;v=u;h=fract(j*5.77);far=d;
- g=shown(j)*mix(SMOKE[fa],SMOKE[fb],mixf)*(.18+1.35*en*en+.4*en)*(1.-.8*D.w)*smoothstep(.12,.5,d)*smoothstep(0.,.08,u)*smoothstep(1.,.92,u);gl_Position=P*vec4(c,1.);}`;
+ g=shown(j)*mix(SMOKE[fa],SMOKE[fb],mixf)*(.18+1.35*en*en+.4*en)*(1.-.8*D.w)*(1.-.75*wound)*smoothstep(.12,.5,d)*smoothstep(0.,.08,u)*smoothstep(1.,.92,u);gl_Position=P*vec4(c,1.);}`;
 const VEILF=`#version 300 es
 precision highp float;in float e,g,h,far,v;out vec4 o;uniform vec3 c[6];uniform float now,kSilk,kSmoke;
 void main(){float f=1.-e;vec3 a=h<.62?c[3]:h<.84?c[4]:c[5],k=mix(mix(c[1],c[2],smoothstep(0.,.5,f)),a,smoothstep(.6,1.,f));
