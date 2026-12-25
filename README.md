@@ -11,7 +11,7 @@ Mic sound is analyzed live on the device. It is never recorded, played back or u
 
 ## XR
 
-On glasses or a headset with WebXR, open the page in its browser and press **XR**. XR has its own 3D scene: strands that knot, link and weave through each other, with the last second of sound running along them. See-through and passthrough devices show it in the room; closed headsets show it on black.
+On glasses or a headset with WebXR, open the page in its browser and press **XR**. XR has its own 3D scene: strands that knot, link and weave through each other and leave silky trails, wireframe versions of your hands, and the last second of sound running along the strands. See-through and passthrough devices show it in the room; closed headsets show it on black.
 
 - Reach in: strands part around your hands and leave a wake (allow hand tracking when asked)
 - Quick pinch or trigger: next form

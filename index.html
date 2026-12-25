@@ -199,8 +199,9 @@ void main(){vec2 d=texture(s,u).rg;vec2 b=textureLod(s,u,3.).rg*.5+textureLod(s,
 /* XR draws its own scene: real strands in space. PATH gives a point on strand j at u along it, for each form. */
 const PATH=`#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;
-uniform mat4 VM,P;uniform float t,swell,mixf,head,count;uniform int fa,fb;uniform sampler2D hist;
+uniform mat4 VM,P;uniform float now,swell,mixf,head,count;uniform int fa,fb;uniform sampler2D hist;
 const float TAU=6.2831853;
+float t,ago; // ago: 0 is this instant, 1 is the far end of a trail
 mat2 rot(float a){float c=cos(a),d=sin(a);return mat2(c,-d,d,c);}
 vec3 form(int f,float j,float u){
  float s=u*TAU,k=j*count;
@@ -222,7 +223,7 @@ vec3 form(int f,float j,float u){
  // a fountain that rises through its own middle, spills over and dives back in
  float n=mod(k,3.),R=.95+.12*n,m=.42+.26*n,q=s+t*(.35-.12*n)+k*.9,a=j*TAU+.9*sin(q)*(n-1.)+t*.1;
  float rr=R+m*cos(q);vec3 p=vec3(cos(a)*rr,m*1.5*sin(q),sin(a)*rr);p.yz=rot(.5+.3*sin(t*.13))*p.yz;return p;}
-vec2 past(float j,float u){return texture(hist,vec2(.08+.55*fract(j*7.31)+u*.3,(head-1.5-u*46.)/64.)).rg;} // sound travels along the strand
+vec2 past(float j,float u){return texture(hist,vec2(.08+.55*fract(j*7.31)+u*.3,(head-1.5-u*46.-ago*14.)/64.)).rg;} // sound travels along the strand
 vec3 path(float j,float u){
  float e=smoothstep(0.,1.,clamp(mixf*1.5-j*.5,0.,1.));vec3 p=e<.001?form(fa,j,u):e>.999?form(fb,j,u):mix(form(fa,j,u),form(fb,j,u),e);
  float w=past(j,u).r*smoothstep(0.,.08,u)*smoothstep(1.,.92,u);
@@ -232,41 +233,60 @@ uniform vec4 hand[18],wake[16];uniform vec3 push[16];uniform int hands,wakes;
 vec3 bend(vec3 p){
  for(int i=0;i<wakes;i++){float a=wake[i].w,w=.13+.17*a;vec3 d=p-wake[i].xyz;
   p+=push[i]*exp(-dot(d,d)/(w*w))*smoothstep(0.,.14,a)*exp(-2.1*a)*cos(a*5.)*(1.-smoothstep(1.3,1.6,a));} // dragged along, then sloshes back
- for(int i=0;i<hands;i++){vec3 d=p-hand[i].xyz;float l=length(d)+1e-4,R=hand[i].w;p=hand[i].xyz+d/l*pow(l*l*l+R*R*R,1./3.);} // parts around the hand without squashing, as a liquid does
+ for(int i=0;i<hands;i++){vec3 d=p-hand[i].xyz;float l=length(d)+1e-4,R=hand[i].w;p=hand[i].xyz+d*pow(l*l*l+R*R*R,1./3.)/sqrt(l*l+R*R*.3);} // parts around the hand without squashing, as a liquid does
  return p;}
 float touch(vec3 p){float g=0.;for(int i=0;i<hands;i++){float l=distance(p,hand[i].xyz)-hand[i].w;g=max(g,exp(-max(l,0.)*16.));}return g;}
 `;
 const STRAND=PATH+`uniform float glow,segs;out float e,v,g,h;out float far;
-void main(){float j=(float(gl_InstanceID)+.5)/count,u=float(gl_VertexID/2)/segs,sd=float(gl_VertexID%2)*2.-1.,E=.5/segs;
+void main(){t=now;ago=0.;float j=(float(gl_InstanceID)+.5)/count,u=float(gl_VertexID/2)/segs,sd=float(gl_VertexID%2)*2.-1.,E=.5/segs;
  vec3 c=bend((VM*vec4(path(j,u),1.)).xyz),a=bend((VM*vec4(path(j,u-E),1.)).xyz),b=bend((VM*vec4(path(j,u+E),1.)).xyz);
  float d=length(c);vec3 n=normalize(cross(b-a,c)+1e-7);float env=past(j,u).g;
- float w=max(.0062*(.55+.9*fract(j*13.7))*(1.+env*.9),d*.0015)*smoothstep(.1,.35,d);
+ float w=max(.0017*(.6+.9*fract(j*13.7))*(1.+env*1.2),d*.0012)*smoothstep(.1,.35,d);
  float side=length(cross(normalize(b-a+1e-7),c/d));c+=n*sd*w*(glow>1.5?mix(1.,glow,smoothstep(.05,.5,side)):glow);e=sd;v=u;h=fract(j*5.77);far=d;g=(.1+1.9*env*env+.25*env+.55*touch(c))*smoothstep(.1,.4,d)*mix(1.,smoothstep(0.,.06,u)*smoothstep(1.,.94,u),.85);
  gl_Position=P*vec4(c,1.);}`;
 const STRANDF=`#version 300 es
 precision highp float;in float e,v,g,h,far;out vec4 o;uniform vec3 c[6];uniform float glow;
 void main(){vec3 k=h<.55?mix(c[2],c[3],h/.55):h<.8?c[3]:c[5];
  k=mix(k,c[2]*.75,smoothstep(2.,6.5,far)*.6);float dim=mix(1.15,.3,smoothstep(1.2,6.5,far)); // nearer is brighter and warmer
- if(glow>1.5){float a=exp(-e*e*5.)-.0067;k*=max(a,0.)*g*dim*.3;}
- else{float x=abs(e)/.62,b=sqrt(max(1.-x*x,0.));k=(k*(.25+.75*b)+c[4]*pow(b,7.)*.55*g)*g*dim*smoothstep(1.,.8,x);} // dark rim: a strand in front cuts a clean gap in the one behind
+ if(glow>1.5){float a=exp(-e*e*5.)-.0067;k*=max(a,0.)*g*dim*.13;}
+ else{float x=abs(e)/.62,b=sqrt(max(1.-x*x,0.));k=(k*(.6+.4*b)+c[4]*b*b*.5*g)*g*dim*.8*smoothstep(1.,.7,x);} // dark rim: a strand in front cuts a clean gap in the one behind
  k=min(k,1.);o=vec4(k,max(k.r,max(k.g,k.b)));}`;
+// trails: each strand sweeps out a thin sheet as it moves, fading from bright edge to smoke, finely lined like brushed silk
+const VEIL=PATH+`uniform float segs,layers;out float e,g,h,far,v;
+void main(){int id=gl_InstanceID;float n=floor(float(id)/layers),lay=float(id)-n*layers,j=(n+.5)/count,u=float(gl_VertexID/2)/segs;
+ ago=(lay+float(gl_VertexID%2))/layers;t=now-ago*1.5;vec3 p=path(j,u);
+ p.xy=rot(ago*ago*.5*(fract(j*3.7)-.3))*p.xy;p*=1.+.2*ago*ago; // older light keeps drifting outward
+ vec3 c=bend((VM*vec4(p,1.)).xyz);float d=length(c);e=ago;v=u;h=fract(j*5.77);far=d;
+ float en=past(j,u).g;g=(.12+1.7*en*en+.3*en)*(1.-.85*touch(c))*smoothstep(.12,.5,d)*smoothstep(0.,.08,u)*smoothstep(1.,.92,u);gl_Position=P*vec4(c,1.);}`;
+const VEILF=`#version 300 es
+precision highp float;in float e,g,h,far,v;out vec4 o;uniform vec3 c[6];
+void main(){float f=1.-e;vec3 a=h<.62?c[3]:h<.84?c[4]:c[5],k=mix(mix(c[1],c[2],smoothstep(0.,.45,f)),a,smoothstep(.5,1.,f));
+ float w=fwidth(e)*13.,line=mix(.5+.5*cos(e*81.7),.5,smoothstep(.25,.6,w)); // lines melt into a soft sheet before they get too fine to draw
+ float i=f*f*(.3+1.15*line*line)*g*mix(1.,.35,smoothstep(1.,4.5,far));k*=i*.2;o=vec4(k,max(k.r,max(k.g,k.b)));}`;
+// wireframe hands and ripples, as lines with a glow
+const WIRE=`#version 300 es
+precision highp float;in vec4 a,b;uniform mat4 VM,P;uniform float wide;out float e,g;
+void main(){vec3 p=(VM*vec4(a.xyz,1.)).xyz,q=(VM*vec4(b.xyz,1.)).xyz;vec3 n=normalize(cross(q-p,p)+1e-9);float d=length(p);
+ e=sign(a.w);g=b.w;p+=n*a.w*max(.0011,d*.0011)*wide;gl_Position=P*vec4(p,1.);}`;
+const WIREF=`#version 300 es
+precision highp float;in float e,g;out vec4 o;uniform vec3 tint;uniform float power;void main(){vec3 k=min(tint*(exp(-e*e*5.)-.0067)*g*power,1.);o=vec4(k,max(k.r,max(k.g,k.b)));}`;
 const DUST=PATH+`in vec2 a;in vec4 b;out vec2 q;out float g;
-void main(){float j=(floor(b.x*count)+.5)/count,u=fract(b.y+t*(.012+.03*b.z)*(b.w>.5?1.:-1.));
+void main(){t=now;ago=0.;float j=(floor(b.x*count)+.5)/count,u=fract(b.y+t*(.012+.03*b.z)*(b.w>.5?1.:-1.));
  vec3 off=vec3(sin(b.y*40.+t*.6),cos(b.z*50.+t*.5),sin(b.w*60.-t*.4))*(.04+.3*b.w*b.w);
  vec4 v=vec4(bend((VM*vec4(path(j,u)+off*(1.+swell),1.)).xyz),1.);float d=length(v.xyz);q=a;
  g=(.3+swell*1.2)*smoothstep(.15,.5,d)*smoothstep(0.,.05,u)*smoothstep(1.,.95,u);v.xy+=a*max(.004+.009*b.z*b.z,d*.0016);gl_Position=P*v;}`;
 const DUSTF=`#version 300 es
 precision highp float;in vec2 q;in float g;out vec4 o;uniform vec3 c;void main(){float e=max(exp(-dot(q,q)*4.)-.018,0.)*max(g,0.);vec3 k=c*e;o=vec4(k,max(k.r,max(k.g,k.b)));}`;
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
-let xr=null,xrRef,xrLast=0,xrClear=0,yaw=null,mid=[0,0,0],big3=1,swell=0,dustB,histT,row=0,rowT=0,formA=0,formB=0,morph=1,queued=false;
-const FORMS=6,STRANDS=42,SEGS=260,SIZE=.55,histRow=new Float32Array(512);
+let xr=null,xrRef,xrLast=0,xrClear=0,yaw=null,mid=[0,0,0],big3=1,swell=0,dustB,wireB,seen=false,histT,row=0,rowT=0,formA=0,formB=0,morph=1,queued=false;
+const FORMS=6,STRANDS=42,SEGS=260,LAYERS=6,VSEGS=150,SIZE=.55,histRow=new Float32Array(512);
 let P={},tex=[],fbo=[],W=0,H=0,pp=0,scale=1,half,quad,lb,buf=new Float32Array(5*12*300),raf=0,last=0,T=0,slow=0,lost=false;
 let fa=S.flow,fbn=S.flow,fm=1,sa=S.shape,sb=S.shape,sm=1,pal=COLORS[CN[S.color]].map(rgb),soft=SOFT[S.shape],changeAt=0;
 const period=()=>45*(4/45)**((S.cycle-1)/99); // seconds between looks
 changeAt=S.cycle?period():0;
 function prog(v,f){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
   gl.bindAttribLocation(p,0,'a');gl.bindAttribLocation(p,1,'b');gl.linkProgram(p);const u={};return{p,u:n=>u[n]??=gl.getUniformLocation(p,n)}}
-function setup(){half=gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float');P={warp:prog(VS,WARP),line:prog(LV,LF),show:prog(VS,SHOW),strand:prog(STRAND,STRANDF),dust:prog(DUST,DUSTF)};
+function setup(){half=gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float');P={warp:prog(VS,WARP),line:prog(LV,LF),show:prog(VS,SHOW),strand:prog(STRAND,STRANDF),veil:prog(VEIL,VEILF),wire:prog(WIRE,WIREF),dust:prog(DUST,DUSTF)};wireB=gl.createBuffer();
   histT=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,histT);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RG16F,256,64);
   for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.REPEAT]])gl.texParameteri(gl.TEXTURE_2D,k,v);
   dustB=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,dustB);gl.bufferData(gl.ARRAY_BUFFER,Float32Array.from({length:4*420},Math.random),gl.STATIC_DRAW);
@@ -367,19 +387,32 @@ function grab(frame,now){
 // strands flow around hands all the time, no gesture needed; a held controller works too
 const JOINTS=[['wrist',.085],['middle-finger-phalanx-proximal',.13],['thumb-tip',.055],['index-finger-tip',.055],['middle-finger-tip',.055],['ring-finger-tip',.05],['pinky-finger-tip',.05]];
 const palms=new Map();let wakes=[],handPts=[];
+const wire=new Float32Array(70000);let wn=0;
+const line=(a,b,g)=>{if(wn>wire.length-48)return;for(const[p,q,s]of[[a,b,1],[a,b,-1],[b,a,1],[a,b,-1],[b,a,1],[b,a,-1]]){wire.set([p[0],p[1],p[2],s,q[0],q[1],q[2],g],wn);wn+=8}};
+function loop3(at,x,y,r,n,g){let q;const out=[];for(let i=0;i<=n;i++){const a=i/n*6.2832,c=Math.cos(a)*r,s=Math.sin(a)*r,p=at.map((v,k)=>v+x[k]*c+y[k]*s);if(i)line(q,p,g);out.push(q=p)}return out}
+function drawHand(js){ // joints come in a fixed order: wrist, 4 for the thumb, 5 for each finger
+  const at=i=>js[i]&&[js[i].m[12],js[i].m[13],js[i].m[14]];
+  const ring=i=>{const j=js[i];return j&&loop3(at(i),j.m.slice(0,3),j.m.slice(4,7),Math.max(.005,j.r*.95),6,.6)};
+  const rings=js.map((_,i)=>ring(i)),join=(a,b,g)=>{if(js[a]&&js[b])line(at(a),at(b),g)};
+  for(const[s,e]of[[1,4],[5,9],[10,14],[15,19],[20,24]]){join(0,s,.7);for(let i=s;i<e;i++)if(rings[i]&&rings[i+1])for(let k=0;k<6;k++)line(rings[i][k],rings[i+1][k],.85)}
+  for(const[a,b]of[[5,10],[10,15],[15,20],[6,11],[11,16],[16,21],[1,5],[2,6]])join(a,b,.7)}
 function feel(frame,dt){
-  handPts=[];wakes=wakes.filter(w=>(w.a+=dt)<1.6);
+  handPts=[];wn=0;wakes=wakes.filter(w=>(w.a+=dt)<1.6);
   for(const src of xr.inputSources){
     if(src.targetRayMode==='screen')continue;let palm=null;
     let wrist=null;
+    if(src.hand&&frame.getJointPose){const js=[...src.hand.values()].map(sp=>{const q=frame.getJointPose(sp,xrRef);return q&&{m:q.transform.matrix,r:q.radius||.008}});if(js.some(Boolean)){seen=true;drawHand(js)}}
     if(src.hand&&frame.getJointPose)for(const[n,R]of JOINTS){const sp=src.hand.get(n),q=sp&&frame.getJointPose(sp,xrRef)?.transform.position;if(q){handPts.push([q.x,q.y,q.z,R]);if(n==='wrist')wrist=[q.x,q.y,q.z];if(R===.13)palm=[q.x,q.y,q.z]}}
-    else if(src.gripSpace&&(palm=spot(frame,src)))handPts.push([...palm,.14]);
+    else if(src.gripSpace&&(palm=spot(frame,src))){handPts.push([...palm,.14]);seen=true;for(const[x,y]of[[[1,0,0],[0,1,0]],[[0,1,0],[0,0,1]],[[0,0,1],[1,0,0]]])loop3(palm,x,y,.045,12,.9)} // no finger data: a wire ball
     if(wrist&&palm){const d=wrist.map((v,i)=>v-palm[i]),l=Math.hypot(...d)||1;for(const k of[.11,.22])handPts.push([...wrist.map((v,i)=>v+d[i]/l*k),.08])} // the forearm behind it
     if(!palm){palms.delete(src);continue}
     const h=palms.get(src);if(!h){palms.set(src,{p:palm,v:[0,0,0],n:0});continue}
     const k=Math.min(1,dt*14);h.v=h.v.map((v,i)=>v+((palm[i]-h.p[i])/dt-v)*k);h.p=palm;h.n-=dt;
     const speed=Math.hypot(...h.v);
     if(speed>.18&&h.n<=0){h.n=.2;const f=.13*Math.min(speed,1.6)/speed;wakes.push({p:palm,v:h.v.map(v=>v*f),a:0});if(wakes.length>16)wakes.shift()}}
+  for(const w of wakes){ // ripples spread from where a hand passed, facing the way it moved
+    const l=Math.hypot(...w.v)||1,d=w.v.map(v=>v/l),k=Math.abs(d[1])<.9?[0,1,0]:[1,0,0],X=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+    let x=X(d,k);const n=Math.hypot(...x);x=x.map(v=>v/n);const y=X(d,x),f=Math.max(0,1-w.a/1.3);if(f)for(const o of[0,.05])loop3(w.p,x,y,.07+w.a*.2+o,28,f*f*(o?.35:.6))}
   handPts.length=Math.min(handPts.length,18)}
 function xrFrame(now,frame){
   if(!xr)return;xr.requestAnimationFrame(xrFrame);if(lost)return;
@@ -395,7 +428,7 @@ function xrFrame(now,frame){
   const layer=xr.renderState.baseLayer,flat=pal.flat(),ease=morph*morph*(3-2*morph);
   gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.depthMask(true);gl.clearColor(0,0,0,xrClear?0:1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.bindTexture(gl.TEXTURE_2D,histT);
-  let near;const shared=(p,VM,Q)=>{gl.useProgram(p.p);gl.uniformMatrix4fv(p.u('VM'),false,VM);gl.uniformMatrix4fv(p.u('P'),false,Q);gl.uniform1f(p.u('t'),T);gl.uniform1f(p.u('swell'),swell);
+  let near;const shared=(p,VM,Q)=>{gl.useProgram(p.p);gl.uniformMatrix4fv(p.u('VM'),false,VM);gl.uniformMatrix4fv(p.u('P'),false,Q);gl.uniform1f(p.u('now'),T);gl.uniform1f(p.u('swell'),swell);
     gl.uniform1f(p.u('mixf'),ease);gl.uniform1f(p.u('head'),row+rowT);gl.uniform1f(p.u('count'),STRANDS);gl.uniform1i(p.u('fa'),formA);gl.uniform1i(p.u('fb'),formB);
     gl.uniform1i(p.u('hands'),handPts.length);gl.uniform1i(p.u('wakes'),wakes.length);if(handPts.length)gl.uniform4fv(p.u('hand'),near.hand);if(wakes.length){gl.uniform4fv(p.u('wake'),near.wake);gl.uniform3fv(p.u('push'),near.push)}};
   for(const view of pose.views){
@@ -405,7 +438,13 @@ function xrFrame(now,frame){
     near={hand:handPts.flatMap(h=>[...eye(h,1),h[3]]),wake:wakes.flatMap(w=>[...eye(w.p,1),w.a]),push:wakes.flatMap(w=>eye(w.v,0))};
     let p=P.strand;shared(p,VM,Q);gl.uniform3fv(p.u('c'),flat);gl.uniform1f(p.u('segs'),SEGS);
     gl.disable(gl.BLEND);gl.depthMask(true);gl.uniform1f(p.u('glow'),1);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,(SEGS+1)*2,STRANDS);
-    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);gl.uniform1f(p.u('glow'),7);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,(SEGS+1)*2,STRANDS);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);gl.uniform1f(p.u('glow'),11);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,(SEGS+1)*2,STRANDS);
+    p=P.veil;shared(p,VM,Q);gl.uniform3fv(p.u('c'),flat);gl.uniform1f(p.u('segs'),VSEGS);gl.uniform1f(p.u('layers'),LAYERS);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,(VSEGS+1)*2,STRANDS*LAYERS);
+    if(wn){ // hands: full strength in the open, dimmer where strands are in front, never hidden
+      p=P.wire;gl.useProgram(p.p);gl.uniformMatrix4fv(p.u('VM'),false,I);gl.uniformMatrix4fv(p.u('P'),false,Q);gl.uniform3fv(p.u('tint'),pal[5].map((v,i)=>v*.75+pal[4][i]*.25));
+      gl.bindBuffer(gl.ARRAY_BUFFER,wireB);gl.bufferData(gl.ARRAY_BUFFER,wire.subarray(0,wn),gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(0,4,gl.FLOAT,false,32,0);gl.vertexAttribPointer(1,4,gl.FLOAT,false,32,16);
+      for(const[wide,power,deep]of[[1,.5,false],[1.2,.75,true],[7,.12,true]]){deep?gl.enable(gl.DEPTH_TEST):gl.disable(gl.DEPTH_TEST);gl.uniform1f(p.u('wide'),wide);gl.uniform1f(p.u('power'),power);gl.drawArrays(gl.TRIANGLES,0,wn/8)}
+      gl.enable(gl.DEPTH_TEST);gl.disableVertexAttribArray(1)}
     p=P.dust;shared(p,VM,Q);gl.uniform3fv(p.u('c'),pal[4]);
     gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
     gl.bindBuffer(gl.ARRAY_BUFFER,dustB);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.FLOAT,false,0,0);gl.vertexAttribDivisor(1,1);
@@ -425,10 +464,10 @@ async function toggleXR(){
     await gl.makeXRCompatible();for(let i=0;lost&&i<40;i++)await new Promise(f=>setTimeout(f,50));
     ses.updateRenderState({baseLayer:new XRWebGLLayer(ses,gl,{antialias:true,depth:true,stencil:false,alpha:true})});
     xrRef=await ses.requestReferenceSpace('local');
-    xrClear=xrMode==='immersive-ar'&&ses.environmentBlendMode!=='opaque'?1:0;yaw=null;big3=SIZE;morph=1;queued=false;formA=formB=Math.floor(Math.random()*FORMS);holds.clear();palms.clear();wakes=[];
+    xrClear=xrMode==='immersive-ar'&&ses.environmentBlendMode!=='opaque'?1:0;yaw=null;big3=SIZE;morph=1;queued=false;formA=formB=Math.floor(Math.random()*FORMS);holds.clear();palms.clear();wakes=[];seen=false;
     ses.addEventListener('selectstart',e=>holds.set(e.inputSource,{t:performance.now(),far:0,d:[0,0,0]}));
     ses.addEventListener('selectend',e=>{const h=holds.get(e.inputSource);holds.delete(e.inputSource);if(h&&!h.drag)shuffle()});ses.addEventListener('squeeze',()=>playing?stop():start());
-    ses.addEventListener('end',()=>{xr=null;holds.clear();xrUI();size();if(still&&!playing)draw(.016);wake()});
+    ses.addEventListener('end',()=>{xr=null;holds.clear();if(!seen)say("XR couldn't see your hands. Allow hand tracking for this site in the browser, then press XR again.");xrUI();size();if(still&&!playing)draw(.016);wake()});
     cancelAnimationFrame(raf);raf=0;xr=ses;size();xrLast=performance.now();say('');xrUI();ses.requestAnimationFrame(xrFrame)
   }catch(e){ses?.end().catch(()=>{});xr=null;say(e.name==='NotAllowedError'?'XR was blocked. Allow it for this site in the browser, then press XR again.':"Couldn't start XR on this device.")}
   xrBusy=false}
