@@ -178,8 +178,10 @@ vec2 flow(int f,vec2 p){float r=length(p)+1e-4;
  return -p*(.007+.006*bass)+vec2(-p.y,p.x)*.016*sin(r*3.-t*.4);}
 void main(){vec2 p=(u*2.-1.)*vec2(asp,1.);vec2 v=mix(flow(fa,p),flow(fb,p),mixv)*k;
  vec2 q=(p-v)/vec2(asp,1.)*.5+.5;vec4 c=texture(s,q);
- if(sharp>.01){vec4 a=texture(s,q+vec2(px.x,0.)),b=texture(s,q-vec2(px.x,0.)),d=texture(s,q+vec2(0.,px.y)),e=texture(s,q-vec2(0.,px.y));
-  c=clamp(c+(c-(a+b+d+e)*.25)*sharp,vec4(0.),max(c,max(max(a,b),max(d,e))));}
+ // sharpening only makes up for the blur of moving, so still spots get none, and it may never overshoot its neighbors
+ float mv=length(v/vec2(asp,1.)*.5/px),sh=sharp*smoothstep(.4,2.5,mv);
+ if(sh>.005){vec4 a=texture(s,q+vec2(px.x,0.)),b=texture(s,q-vec2(px.x,0.)),d=texture(s,q+vec2(0.,px.y)),e=texture(s,q-vec2(0.,px.y));
+  c=clamp(c+(c-(a+b+d+e)*.25)*sh,min(min(a,b),min(d,e)),max(max(a,b),max(d,e)));}
  vec2 e=smoothstep(vec2(0.),vec2(.01),q)*smoothstep(vec2(0.),vec2(.01),1.-q);
  o=vec4(max(c.rg*fade*mix(.9,1.,e.x*e.y)-.0007*k,0.),0.,1.);}`;
 const LV=`#version 300 es
@@ -316,7 +318,7 @@ function draw(dt){
   if(xr)return; // glasses and headsets get the 3D scene instead
   gl.viewport(0,0,W,H);gl.disable(gl.BLEND);const to=1-pp;
   gl.bindFramebuffer(gl.FRAMEBUFFER,fbo[to]);let p=P.warp;gl.useProgram(p.p);gl.bindTexture(gl.TEXTURE_2D,tex[pp]);
-  const e=fm*fm*(3-2*fm);gl.uniform1f(p.u('asp'),asp);gl.uniform1f(p.u('t'),T);gl.uniform1f(p.u('k'),k);gl.uniform1f(p.u('mixv'),e);gl.uniform1f(p.u('bass'),bass);gl.uniform1f(p.u('fade'),.978**k);gl.uniform1f(p.u('sharp'),(1-soft)*.3*Math.min(1,k));gl.uniform2f(p.u('px'),1/W,1/H);gl.uniform1i(p.u('fa'),fa);gl.uniform1i(p.u('fb'),fbn);tri();
+  const e=fm*fm*(3-2*fm);gl.uniform1f(p.u('asp'),asp);gl.uniform1f(p.u('t'),T);gl.uniform1f(p.u('k'),k);gl.uniform1f(p.u('mixv'),e);gl.uniform1f(p.u('bass'),bass);gl.uniform1f(p.u('fade'),.978**k);gl.uniform1f(p.u('sharp'),(1-soft)*.17*Math.min(1,k));gl.uniform2f(p.u('px'),1/W,1/H);gl.uniform1i(p.u('fa'),fa);gl.uniform1i(p.u('fb'),fbn);tri();
   p=P.line;gl.useProgram(p.p);gl.uniform1f(p.u('asp'),asp);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
   gl.bindBuffer(gl.ARRAY_BUFFER,lb);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(0,3,gl.FLOAT,false,20,0);gl.vertexAttribPointer(1,2,gl.FLOAT,false,20,12);
   const amt=(.2+.13*hit)*k*level;if(sm<1)shape(sa,amt*(1-sm),asp,T);shape(sb,amt*sm,asp,T);
