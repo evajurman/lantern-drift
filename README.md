@@ -10,7 +10,7 @@ The built-in tracks are original and generated live in the browser, with no audi
 
 - **Lantern**: mid-tempo and hazy
 - **Tidewater**: slow and soft
-- **Livewire**: fast and distorted
+- **Livewire**: fast and driving, with a lead melody
 
 ## Controls
 
