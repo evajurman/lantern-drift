@@ -227,13 +227,21 @@ vec3 path(float j,float u){
  float e=smoothstep(0.,1.,clamp(mixf*1.5-j*.5,0.,1.));vec3 p=e<.001?form(fa,j,u):e>.999?form(fb,j,u):mix(form(fa,j,u),form(fb,j,u),e);
  float w=past(j,u).r*smoothstep(0.,.08,u)*smoothstep(1.,.92,u);
  return p*(1.+.09*swell)+normalize(p+vec3(.11,.17,.05))*w*.085;}
+// hands in the water, in real meters. hand: xyz + size. wake: where a hand just was + age; push: how it was moving
+uniform vec4 hand[18],wake[16];uniform vec3 push[16];uniform int hands,wakes;
+vec3 bend(vec3 p){
+ for(int i=0;i<wakes;i++){float a=wake[i].w,w=.13+.17*a;vec3 d=p-wake[i].xyz;
+  p+=push[i]*exp(-dot(d,d)/(w*w))*smoothstep(0.,.14,a)*exp(-2.1*a)*cos(a*5.)*(1.-smoothstep(1.3,1.6,a));} // dragged along, then sloshes back
+ for(int i=0;i<hands;i++){vec3 d=p-hand[i].xyz;float l=length(d)+1e-4,R=hand[i].w;p=hand[i].xyz+d/l*pow(l*l*l+R*R*R,1./3.);} // parts around the hand without squashing, as a liquid does
+ return p;}
+float touch(vec3 p){float g=0.;for(int i=0;i<hands;i++){float l=distance(p,hand[i].xyz)-hand[i].w;g=max(g,exp(-max(l,0.)*16.));}return g;}
 `;
 const STRAND=PATH+`uniform float glow,segs;out float e,v,g,h;out float far;
 void main(){float j=(float(gl_InstanceID)+.5)/count,u=float(gl_VertexID/2)/segs,sd=float(gl_VertexID%2)*2.-1.,E=.5/segs;
- vec3 c=(VM*vec4(path(j,u),1.)).xyz,a=(VM*vec4(path(j,u-E),1.)).xyz,b=(VM*vec4(path(j,u+E),1.)).xyz;
+ vec3 c=bend((VM*vec4(path(j,u),1.)).xyz),a=bend((VM*vec4(path(j,u-E),1.)).xyz),b=bend((VM*vec4(path(j,u+E),1.)).xyz);
  float d=length(c);vec3 n=normalize(cross(b-a,c)+1e-7);float env=past(j,u).g;
- float w=max(.0062*(.55+.9*fract(j*13.7))*(1.+env*.9),d*.0015)*smoothstep(.2,.7,d);
- float side=length(cross(normalize(b-a+1e-7),c/d));c+=n*sd*w*(glow>1.5?mix(1.,glow,smoothstep(.05,.5,side)):glow);e=sd;v=u;h=fract(j*5.77);far=d;g=(.1+1.9*env*env+.25*env)*smoothstep(.2,.8,d)*mix(1.,smoothstep(0.,.06,u)*smoothstep(1.,.94,u),.85);
+ float w=max(.0062*(.55+.9*fract(j*13.7))*(1.+env*.9),d*.0015)*smoothstep(.1,.35,d);
+ float side=length(cross(normalize(b-a+1e-7),c/d));c+=n*sd*w*(glow>1.5?mix(1.,glow,smoothstep(.05,.5,side)):glow);e=sd;v=u;h=fract(j*5.77);far=d;g=(.1+1.9*env*env+.25*env+.55*touch(c))*smoothstep(.1,.4,d)*mix(1.,smoothstep(0.,.06,u)*smoothstep(1.,.94,u),.85);
  gl_Position=P*vec4(c,1.);}`;
 const STRANDF=`#version 300 es
 precision highp float;in float e,v,g,h,far;out vec4 o;uniform vec3 c[6];uniform float glow;
@@ -245,13 +253,13 @@ void main(){vec3 k=h<.55?mix(c[2],c[3],h/.55):h<.8?c[3]:c[5];
 const DUST=PATH+`in vec2 a;in vec4 b;out vec2 q;out float g;
 void main(){float j=(floor(b.x*count)+.5)/count,u=fract(b.y+t*(.012+.03*b.z)*(b.w>.5?1.:-1.));
  vec3 off=vec3(sin(b.y*40.+t*.6),cos(b.z*50.+t*.5),sin(b.w*60.-t*.4))*(.04+.3*b.w*b.w);
- vec4 v=VM*vec4(path(j,u)+off*(1.+swell),1.);float d=length(v.xyz);q=a;
- g=(.3+swell*1.2)*smoothstep(.3,.9,d)*smoothstep(0.,.05,u)*smoothstep(1.,.95,u);v.xy+=a*max(.004+.009*b.z*b.z,d*.0016);gl_Position=P*v;}`;
+ vec4 v=vec4(bend((VM*vec4(path(j,u)+off*(1.+swell),1.)).xyz),1.);float d=length(v.xyz);q=a;
+ g=(.3+swell*1.2)*smoothstep(.15,.5,d)*smoothstep(0.,.05,u)*smoothstep(1.,.95,u);v.xy+=a*max(.004+.009*b.z*b.z,d*.0016);gl_Position=P*v;}`;
 const DUSTF=`#version 300 es
 precision highp float;in vec2 q;in float g;out vec4 o;uniform vec3 c;void main(){float e=max(exp(-dot(q,q)*4.)-.018,0.)*max(g,0.);vec3 k=c*e;o=vec4(k,max(k.r,max(k.g,k.b)));}`;
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 let xr=null,xrRef,xrLast=0,xrClear=0,yaw=null,mid=[0,0,0],big3=1,swell=0,dustB,histT,row=0,rowT=0,formA=0,formB=0,morph=1,queued=false;
-const FORMS=6,STRANDS=42,SEGS=260,SIZE=.66,histRow=new Float32Array(512);
+const FORMS=6,STRANDS=42,SEGS=260,SIZE=.55,histRow=new Float32Array(512);
 let P={},tex=[],fbo=[],W=0,H=0,pp=0,scale=1,half,quad,lb,buf=new Float32Array(5*12*300),raf=0,last=0,T=0,slow=0,lost=false;
 let fa=S.flow,fbn=S.flow,fm=1,sa=S.shape,sb=S.shape,sm=1,pal=COLORS[CN[S.color]].map(rgb),soft=SOFT[S.shape],changeAt=0;
 const period=()=>45*(4/45)**((S.cycle-1)/99); // seconds between looks
@@ -345,7 +353,8 @@ const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r
 function remember(dt){ // keep about a second of sound, one row per 1/60 s, for the strands to carry
   rowT+=dt*60;gl.bindTexture(gl.TEXTURE_2D,histT);
   while(rowT>=1){rowT--;row=(row+1)%64;const v=Math.min(1,(bass*.75+hit*.45)*level);
-    for(let i=0;i<256;i++){histRow[i*2]=(L[i*2]+L[i*2+1])*.5*level;histRow[i*2+1]=v*.6+Math.min(1,SP[i>>2]*1.1)*.5*level}
+    for(let i=0;i<256;i++){const w=(L[i*2]+L[i*2+1])*.5*level,e=v*.6+Math.min(1,SP[i>>2]*1.1)*.5*level;
+      histRow[i*2]+=(w-histRow[i*2])*.2;histRow[i*2+1]+=(e-histRow[i*2+1])*.22} // eased from row to row, so strands bend instead of kinking
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,row,256,1,gl.RG,gl.FLOAT,histRow)}}
 // hands and controllers: a quick pinch is the next look; pinch, hold and move carries the sculpture; two hands resize it
 const holds=new Map();
@@ -355,6 +364,23 @@ function grab(frame,now){
   const a=[...holds.values()].filter(h=>h.p);
   if(a.length===2){const gap=Math.hypot(...a[0].p.map((v,i)=>v-a[1].p[i]));a[0].drag=a[1].drag=true;if(a[0].gap)big3=Math.min(3,Math.max(.15,big3*(gap/a[0].gap)));a[0].gap=gap}
   else if(a[0]){a[0].gap=0;if(a[0].drag)mid=mid.map((v,i)=>v+a[0].d[i]*3)}}
+// strands flow around hands all the time, no gesture needed; a held controller works too
+const JOINTS=[['wrist',.085],['middle-finger-phalanx-proximal',.13],['thumb-tip',.055],['index-finger-tip',.055],['middle-finger-tip',.055],['ring-finger-tip',.05],['pinky-finger-tip',.05]];
+const palms=new Map();let wakes=[],handPts=[];
+function feel(frame,dt){
+  handPts=[];wakes=wakes.filter(w=>(w.a+=dt)<1.6);
+  for(const src of xr.inputSources){
+    if(src.targetRayMode==='screen')continue;let palm=null;
+    let wrist=null;
+    if(src.hand&&frame.getJointPose)for(const[n,R]of JOINTS){const sp=src.hand.get(n),q=sp&&frame.getJointPose(sp,xrRef)?.transform.position;if(q){handPts.push([q.x,q.y,q.z,R]);if(n==='wrist')wrist=[q.x,q.y,q.z];if(R===.13)palm=[q.x,q.y,q.z]}}
+    else if(src.gripSpace&&(palm=spot(frame,src)))handPts.push([...palm,.14]);
+    if(wrist&&palm){const d=wrist.map((v,i)=>v-palm[i]),l=Math.hypot(...d)||1;for(const k of[.11,.22])handPts.push([...wrist.map((v,i)=>v+d[i]/l*k),.08])} // the forearm behind it
+    if(!palm){palms.delete(src);continue}
+    const h=palms.get(src);if(!h){palms.set(src,{p:palm,v:[0,0,0],n:0});continue}
+    const k=Math.min(1,dt*14);h.v=h.v.map((v,i)=>v+((palm[i]-h.p[i])/dt-v)*k);h.p=palm;h.n-=dt;
+    const speed=Math.hypot(...h.v);
+    if(speed>.18&&h.n<=0){h.n=.2;const f=.13*Math.min(speed,1.6)/speed;wakes.push({p:palm,v:h.v.map(v=>v*f),a:0});if(wakes.length>16)wakes.shift()}}
+  handPts.length=Math.min(handPts.length,18)}
 function xrFrame(now,frame){
   if(!xr)return;xr.requestAnimationFrame(xrFrame);if(lost)return;
   const dt=Math.min(.05,Math.max(.001,(now-xrLast)/1000));xrLast=now;
@@ -363,17 +389,20 @@ function xrFrame(now,frame){
   if(morph<1&&(morph=Math.min(1,morph+dt/2.8))===1&&queued){queued=false;shuffle()}
   const pose=frame.getViewerPose(xrRef);if(!pose)return;
   const m=pose.transform.matrix,e=pose.transform.position;
-  if(yaw===null){yaw=Math.atan2(m[8],m[10]);mid=[e.x-Math.sin(yaw)*2,e.y-.03,e.z-Math.cos(yaw)*2]} // starts in front of you, close enough that parts reach past you
-  grab(frame,now);
+  if(yaw===null){yaw=Math.atan2(m[8],m[10]);mid=[e.x-Math.sin(yaw)*1.1,e.y-.05,e.z-Math.cos(yaw)*1.1]} // starts within arm's reach
+  grab(frame,now);feel(frame,dt);
   const c=Math.cos(yaw)*big3,n=Math.sin(yaw)*big3,model=[c,0,-n,0,0,big3,0,0,n,0,c,0,...mid,1];
   const layer=xr.renderState.baseLayer,flat=pal.flat(),ease=morph*morph*(3-2*morph);
   gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.depthMask(true);gl.clearColor(0,0,0,xrClear?0:1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.bindTexture(gl.TEXTURE_2D,histT);
-  const shared=(p,VM,Q)=>{gl.useProgram(p.p);gl.uniformMatrix4fv(p.u('VM'),false,VM);gl.uniformMatrix4fv(p.u('P'),false,Q);gl.uniform1f(p.u('t'),T);gl.uniform1f(p.u('swell'),swell);
-    gl.uniform1f(p.u('mixf'),ease);gl.uniform1f(p.u('head'),row+rowT);gl.uniform1f(p.u('count'),STRANDS);gl.uniform1i(p.u('fa'),formA);gl.uniform1i(p.u('fb'),formB)};
+  let near;const shared=(p,VM,Q)=>{gl.useProgram(p.p);gl.uniformMatrix4fv(p.u('VM'),false,VM);gl.uniformMatrix4fv(p.u('P'),false,Q);gl.uniform1f(p.u('t'),T);gl.uniform1f(p.u('swell'),swell);
+    gl.uniform1f(p.u('mixf'),ease);gl.uniform1f(p.u('head'),row+rowT);gl.uniform1f(p.u('count'),STRANDS);gl.uniform1i(p.u('fa'),formA);gl.uniform1i(p.u('fb'),formB);
+    gl.uniform1i(p.u('hands'),handPts.length);gl.uniform1i(p.u('wakes'),wakes.length);if(handPts.length)gl.uniform4fv(p.u('hand'),near.hand);if(wakes.length){gl.uniform4fv(p.u('wake'),near.wake);gl.uniform3fv(p.u('push'),near.push)}};
   for(const view of pose.views){
     const vp=layer.getViewport(view);if(!vp)continue;gl.viewport(vp.x,vp.y,vp.width,vp.height);
-    const VM=mul(view.transform.inverse.matrix,model),Q=view.projectionMatrix;
+    const VM=mul(view.transform.inverse.matrix,model),Q=view.projectionMatrix,I=view.transform.inverse.matrix;
+    const eye=(p,w)=>[0,1,2].map(i=>I[i]*p[0]+I[4+i]*p[1]+I[8+i]*p[2]+I[12+i]*w);
+    near={hand:handPts.flatMap(h=>[...eye(h,1),h[3]]),wake:wakes.flatMap(w=>[...eye(w.p,1),w.a]),push:wakes.flatMap(w=>eye(w.v,0))};
     let p=P.strand;shared(p,VM,Q);gl.uniform3fv(p.u('c'),flat);gl.uniform1f(p.u('segs'),SEGS);
     gl.disable(gl.BLEND);gl.depthMask(true);gl.uniform1f(p.u('glow'),1);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,(SEGS+1)*2,STRANDS);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);gl.uniform1f(p.u('glow'),7);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,(SEGS+1)*2,STRANDS);
@@ -392,11 +421,11 @@ async function toggleXR(){
   if(!gl||!xrMode){say('No XR glasses or headset found. Open this page in the browser on the glasses, then press XR.');return}
   xrBusy=true;let ses;
   try{
-    ses=await navigator.xr.requestSession(xrMode);if(!playing)start();
+    ses=await navigator.xr.requestSession(xrMode,{optionalFeatures:['hand-tracking']});if(!playing)start();
     await gl.makeXRCompatible();for(let i=0;lost&&i<40;i++)await new Promise(f=>setTimeout(f,50));
     ses.updateRenderState({baseLayer:new XRWebGLLayer(ses,gl,{antialias:true,depth:true,stencil:false,alpha:true})});
     xrRef=await ses.requestReferenceSpace('local');
-    xrClear=xrMode==='immersive-ar'&&ses.environmentBlendMode!=='opaque'?1:0;yaw=null;big3=SIZE;morph=1;queued=false;formA=formB=Math.floor(Math.random()*FORMS);holds.clear();
+    xrClear=xrMode==='immersive-ar'&&ses.environmentBlendMode!=='opaque'?1:0;yaw=null;big3=SIZE;morph=1;queued=false;formA=formB=Math.floor(Math.random()*FORMS);holds.clear();palms.clear();wakes=[];
     ses.addEventListener('selectstart',e=>holds.set(e.inputSource,{t:performance.now(),far:0,d:[0,0,0]}));
     ses.addEventListener('selectend',e=>{const h=holds.get(e.inputSource);holds.delete(e.inputSource);if(h&&!h.drag)shuffle()});ses.addEventListener('squeeze',()=>playing?stop():start());
     ses.addEventListener('end',()=>{xr=null;holds.clear();xrUI();size();if(still&&!playing)draw(.016);wake()});
