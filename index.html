@@ -47,7 +47,7 @@ h1{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(12px,env(s
 @media(max-height:480px){#mix{display:none}}
 </style>
 <div id="bar">
-<div class="row"><button id="play">Play</button><button id="prev" aria-label="Previous track">Prev</button><button id="next" aria-label="Next track">Next</button><span id="name">Lantern</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in track" disabled hidden><span id="time" hidden></span><label class="vol">Volume<input id="vol" type="range" min="0" max="100" value="70"></label><button id="link" aria-pressed="false" title="Follow whatever this device is playing, through the Lantern Helper app">Device sound</button><button id="mic" aria-pressed="false" title="React to sound in the room">Mic</button><button id="open">Open music</button><input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" multiple hidden></div>
+<div class="row"><button id="play">Play</button><button id="prev" aria-label="Previous track">Prev</button><button id="next" aria-label="Next track">Next</button><span id="name">Lantern</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in track" disabled hidden><span id="time" hidden></span><label class="vol">Volume<input id="vol" type="range" min="0" max="100" value="70"></label><button id="link" aria-pressed="false" title="Follow whatever this device is playing, through the Lantern Helper app">Device sound</button><button id="mic" aria-pressed="false" title="React to sound in the room">Mic</button><button id="open">Open music</button><input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.html,text/html,application/octet-stream" multiple hidden></div>
 <div class="row" id="mix"><label id="cyc">Cycle<input id="cycle" type="range" min="0" max="100" value="50" title="How often the look changes. Far left is off"><output id="every" for="cycle"></output></label><button id="shuf" title="Change the look now (N)">Next look</button><button id="full" title="Full screen (F)">Full screen</button><button id="fresh" hidden title="Reload to get the newest version">Update ready</button><button id="xr" aria-pressed="false" title="Open in XR glasses or a headset (X)">XR</button></div>
 </div></div>
 <script>{
@@ -222,7 +222,7 @@ function skip(d){ // the built-in tracks come first, then any files you opened
   if(at>=n){track(at-n);return}
   el?.pause();cur=-1;tune=at;if(ac)hush();save();if(playing||mic||linkWant)start();else ui()}
 function track(i){if(!list.length)return;clearInterval(timer);if(ac)hush();cur=(i+list.length)%list.length;if(url)URL.revokeObjectURL(url);el.src=url=URL.createObjectURL(list[cur]);start()}
-function add(files){const a=[...files].filter(f=>/^audio|^video/.test(f.type)||/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name));
+function add(files){const page=[...files].find(f=>f.type==='text/html'||/\.html?(\.txt)?$/i.test(f.name));if(page)return tryOut(page);const a=[...files].filter(f=>/^audio|^video/.test(f.type)||/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name));
   if(!a.length){say('No audio files there. MP3, M4A, WAV, OGG and FLAC work in most browsers.');return}initAudio();const at=list.length;list.push(...a);track(at)}
 const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
 
@@ -689,8 +689,15 @@ let held=false,idleT;
 $('play').onclick=()=>playing?stop():start();
 $('mic').onclick=micOn;$('link').onclick=toggleLink;$('fresh').onclick=()=>location.reload();
 /* notice when a newer version has gone live */
-let build3=null;async function fresh3(){if(xr||document.visibilityState!=='visible'||location.protocol!=='https:')return;
+let build3=null;async function fresh3(){if(trial||xr||document.visibilityState!=='visible'||location.protocol!=='https:')return;
   try{const h=(await fetch('./',{method:'HEAD',cache:'no-store'})).headers,v=h.get('etag')||h.get('last-modified');if(!v)return;if(build3===null)build3=v;else if(v!==build3)$('fresh').hidden=false}catch{}}
+/* a test version of this page can be opened like a song; sw.js then serves it at ./try, so XR and device sound work as usual */
+const trial=/\/try$/.test(location.pathname);if(trial){$('fresh').hidden=false;$('fresh').textContent='Leave test version';$('fresh').title='Go back to the normal version';$('fresh').onclick=()=>location.replace('./')}
+async function tryOut(f){
+  try{const text=await f.text();if(!/<title>Lantern Drift/.test(text))return say("That file isn't a version of Lantern Drift.");
+    if(!navigator.serviceWorker?.controller)return say('Reload the page once, then open the test version again.');
+    await (await caches.open('lantern-try')).put(new URL('./try',location.href),new Response(text,{headers:{'content-type':'text/html; charset=utf-8'}}));location.href='./try'}
+  catch{say("Couldn't open the test version. Reload the page and try again.")}}
 fresh3();setInterval(fresh3,20000);document.addEventListener('visibilitychange',fresh3);$('open').onclick=()=>$('file').click();$('file').onchange=e=>{add(e.target.files);e.target.value=''};
 $('prev').onclick=()=>skip(-1);$('next').onclick=()=>skip(1);
 $('seek').onpointerdown=()=>held=true;addEventListener('pointerup',()=>held=false);

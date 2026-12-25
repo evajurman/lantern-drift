@@ -16,6 +16,11 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || !(url.origin === location.origin || FONTS.includes(url.origin))) return;
+  // a test version picked with Open music (see tryOut in index.html); it is only on this device
+  if (url.origin === location.origin && url.pathname.endsWith('/try')) {
+    e.respondWith(caches.match(e.request, { cacheName: 'lantern-try', ignoreSearch: true }).then(r => r || Response.redirect('./')));
+    return;
+  }
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
