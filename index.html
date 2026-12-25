@@ -168,12 +168,27 @@ function linkOpen(first){
 function halt3(){const w=linkWant;stop();linkWant=w} // stop whatever was playing, keep the link
 function toggleLink(){if(linkWant){const on=!!link3;linkOff();if(on)stop();else ui();return}linkWant=true;ui();say('Connecting to Lantern Helper. Allow it if the browser asks.');
   try{linkOpen(true)}catch{linkWant=false;ui();say("This browser won't connect to Lantern Helper.")}}
-function hear3(u){ // one snapshot: 1024 samples, 0-255 around 128
-  const n=Math.min(NF,u.length);let peak=0;for(let i=0;i<n;i++)peak=Math.max(peak,Math.abs(u[i]-128));const quiet=peak<3;linkAt=performance.now();
-  for(let i=0;i<NF;i++){const v=quiet||i>=n?0:(u[i]-128)/128;tl[i*2]=v;if(i)tl[i*2-1]=(tl[i*2-2]+v)/2;FR[i]=v*HANN[i];FI[i]=0}tl[NF*2-1]=tl[NF*2-2];
+let ref3=.05,env3=0,low3=0,lowTop=.02,snap3=0;const RAW=new Float32Array(NF);
+function hear3(u){ // a snapshot of 1024 samples around 128. Newer helpers put 8 bytes in front with the true loudness
+  const head=u.length>NF&&u[0]===2?8:0,flag=head?u[1]:0,now=performance.now(),dt=Math.min(.1,(now-linkAt)/1000);linkAt=now;
+  let peak=0;for(let i=0;i<NF;i++){const v=i+head<u.length?(u[i+head]-128)/128:0;RAW[i]=v;peak=Math.max(peak,Math.abs(v))}
+  if(flag&8||peak<.024)peak=0;
+  let loud=peak;if(peak&&flag&2&&!(flag&1))loud=10**(((u[2]<<24>>16)|u[3])/2000); // normalized shape: the header knows how loud it really was
+  if(flag&4)loud=10**(((u[4]<<24>>16)|u[5])/2000)*2;
+  // loudness is judged against the last minute or so, so soft passages stay soft; a gentle curve keeps them visible
+  env3+=(loud-env3)*(1-Math.exp(-dt/(loud>env3?.03:.22)));ref3=Math.max(env3,ref3*Math.exp(-dt/40),.0015);
+  const size=(env3/ref3)**.6*.85,gain=peak?size/peak:0,t=now/1000;let bend=0;
+  if(flag&4)for(let i=0;i<NF;i++)RAW[i]=size*(.6*Math.sin(i*.021+t*1.9)+.4*Math.sin(i*.047-t*1.3)); // only static is coming through: draw calm waves at its loudness
+  else{ // round off the fine grain, which only reads as jitter
+    for(let k=0;k<2;k++){let sum=0;const w=7;for(let i=0;i<NF+w;i++){sum+=i<NF?FI[i]=RAW[i]:0;if(i>=w)sum-=FI[i-w];if(i>=(w>>1)&&i-(w>>1)<NF)RAW[i-(w>>1)]=sum/w}}
+    let top=0;for(let i=0;i<NF;i++)top=Math.max(top,Math.abs(RAW[i]));
+    bend=peak?size/Math.max(top,peak*.3):0;for(let i=0;i<NF;i++)RAW[i]*=bend}
+  for(let i=0;i<NF;i++){const v=RAW[i];tl[i*2]=v;if(i)tl[i*2-1]=(tl[i*2-2]+v)/2;const h=i+head<u.length&&!(flag&4)?(u[i+head]-128)/128*gain:v;FR[i]=h*HANN[i];FI[i]=0}tl[NF*2-1]=tl[NF*2-2];
   for(let i=1,j=0;i<NF;i++){let b=NF>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){const t=FR[i];FR[i]=FR[j];FR[j]=t}}
   for(let len=2;len<=NF;len<<=1){const a=-6.283185/len,cr=Math.cos(a),ci=Math.sin(a);for(let i=0;i<NF;i+=len){let wr=1,wi=0;for(let k=0,h=len>>1;k<h;k++){const p=i+k,q=p+h,xr=FR[q]*wr-FI[q]*wi,xi=FR[q]*wi+FI[q]*wr;FR[q]=FR[p]-xr;FI[q]=FI[p]-xi;FR[p]+=xr;FI[p]+=xi;const t=wr*cr-wi*ci;wi=wr*ci+wi*cr;wr=t}}}
-  for(let i=0;i<1024;i++){const k=i>>1,db=20*Math.log10(Math.hypot(FR[k],FI[k])/NF+1e-7),v=Math.min(255,Math.max(0,(db+100)/70*255));fd[i]=fd[i]*.6+v*.4}} // same scale as the browser's own analyser
+  let low=0;for(let k=1;k<5;k++)low+=Math.hypot(FR[k],FI[k])/NF; // a beat is bass arriving suddenly: a kick jumps past its own recent average, a swell drags the average up with it
+  lowTop=Math.max(low,lowTop*Math.exp(-dt/12),.004);snap3=Math.max(snap3*Math.exp(-dt/.05),(low-low3)/lowTop);low3+=(low-low3)*(1-Math.exp(-dt/.09));
+  for(let i=0;i<1024;i++){const k=i>>1,db=20*Math.log10(Math.hypot(FR[k],FI[k])/NF+1e-7),v=Math.min(255,Math.max(0,(db+100)/70*255));fd[i]+=(v-fd[i])*(1-Math.exp(-dt/(v>fd[i]?.012:.13)))}} // same scale as the browser's own analyser
 const say=t=>{$('msg').textContent=t};
 function ui(){awake();$('play').textContent=playing?'Pause':'Play';$('seek').disabled=cur<0;$('seek').hidden=$('time').hidden=cur<0||!!mic||linkWant;$('link').setAttribute('aria-pressed',linkWant);$('link').textContent=link3?'Device sound is on':linkWant?'Connecting':'Device sound';$('mic').setAttribute('aria-pressed',!!mic);$('mic').textContent=mic?'Mic is on':'Mic';$('name').textContent=mic?'Listening to the room':linkWant?'Following this device':cur<0?TUNES[tune].name:list[cur].name.replace(/\.[^.]+$/,'')}
 async function start(){
@@ -225,9 +240,9 @@ function listen(t){
     if(raw>1e-6)hush3=raw<hush3?hush3+(raw-hush3)*.2:hush3*1.0008; // the room's own steady noise: follows quiet moments, creeps up otherwise
     const x=Math.min(1,Math.max(0,(raw/hush3-1.35)/1.1));gate+=(x-gate)*(x>gate?.3:.02);b*=gate;for(let i=0;i<64;i++)SP[i]*=.6+.4*gate
   }else gate=1;
-  agc=Math.max(peak,agc*.995,.04);const g=.85/agc*gate;for(let i=0;i<N;i++){L[i]*=g;R[i]*=g}
+  if(linkWant&&playing)agc=.85;else agc=Math.max(peak,agc*.995,.04);const g=.85/agc*gate;for(let i=0;i<N;i++){L[i]*=g;R[i]*=g}
   level+=((peak>.003?1:0)-level)*.08;
-  avg+=(b-avg)*.03;if(b>avg*1.16+.03&&hit<.25)hit=1;hit*=.92;bass+=(b-bass)*.35;
+  avg+=(b-avg)*.03;if(hit<.25){if(linkWant){if(snap3>.42)hit=Math.min(1,.15+snap3)}else if(b>avg*1.16+.03)hit=1}hit*=.92;bass+=(b-bass)*.35;
 }
 
 /* ---------- picture ---------- */
@@ -301,7 +316,7 @@ vec3 sized(int f,float j,float u){return form(f,j,u)*FIT[f]+vec3(0.,0.,FRONT[f])
 vec3 whole(int f,int g,float h,float tw,float j,float u){vec3 p=sized(f,j,u);
  if(h>.01)p=mix(p,sized(g,j,u),h)*(1.+.6*(1./sqrt((1.-h)*(1.-h)+h*h)-1.));if(abs(tw)>.01)p.xz=rot(p.y*tw)*p.xz;return p;}
 float shown(float j){return smoothstep(0.,.14,kFill*1.14-fract(sin(j*913.7)*4375.5));}
-vec2 past(float j,float u){return texture(hist,vec2(.08+.55*fract(j*7.31)+u*.3,(head-1.5-u*46.-ago*14.)/64.)).rg;} // sound travels along the strand
+vec2 past(float j,float u){return texture(hist,vec2(.08+.55*fract(j*7.31)+u*.3,(head-1.5-u*30.-ago*14.)/64.)).rg;} // sound travels along the strand
 vec3 path(float j,float u){
  float e=smoothstep(0.,1.,clamp(mixf*1.5-j*.5,0.,1.));vec3 p=e<.001?whole(fa,ga,ha,ta,j,u):e>.999?whole(fb,gb,hb,tb,j,u):mix(whole(fa,ga,ha,ta,j,u),whole(fb,gb,hb,tb,j,u),e);
  float w=past(j,u).r*smoothstep(0.,.08,u)*smoothstep(1.,.92,u);
@@ -389,9 +404,9 @@ const SOLIDF=`#version 300 es
 precision mediump float;out vec4 o;void main(){o=vec4(0.);}`;
 // wireframe hands and ripples, as lines with a glow
 const WIRE=`#version 300 es
-precision highp float;in vec4 a,b;uniform mat4 VM,P;uniform float wide;out float e,g;
+precision highp float;in vec4 a,b;uniform mat4 VM,P;uniform float wide,thin;out float e,g;
 void main(){vec3 p=(VM*vec4(a.xyz,1.)).xyz,q=(VM*vec4(b.xyz,1.)).xyz;vec3 n=normalize(cross(q-p,p)+1e-9);float d=length(p);
- e=sign(a.w);g=b.w;p+=n*a.w*max(.0011,d*.0024)*wide;p*=.988;gl_Position=P*vec4(p,1.);}`;
+ e=sign(a.w);g=b.w;p+=n*a.w*max(.0011*thin,d*.0011)*wide;p*=.988;gl_Position=P*vec4(p,1.);}`;
 const WIREF=`#version 300 es
 precision highp float;in float e,g;out vec4 o;uniform vec3 tint;uniform float power;void main(){vec3 k=min(tint*(exp(-e*e*5.)-.0067)*g*power,1.);o=vec4(k,max(k.r,max(k.g,k.b)));}`;
 const DUST=PATH+`in vec2 a;in vec4 b;out vec2 q;out float g;
@@ -403,7 +418,7 @@ const DUSTF=`#version 300 es
 precision highp float;in vec2 q;in float g;out vec4 o;uniform vec3 c;void main(){float e=max(exp(-dot(q,q)*4.)-.018,0.)*max(g,0.);vec3 k=c*e;o=vec4(k,max(k.r,max(k.g,k.b)));}`;
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 let xr=null,xrRef,xrLast=0,xrClear=0,yaw=null,mid=[0,0,0],big3=1,swell=0,dustB,wireB,seen=false,sims=[],simAt=0,layers=8,level3=0,pace=.012,histT,row=0,rowT=0,formA=0,formB=0,morph=1,queued=false;
-let STRANDS=42;const near3=true,close3=1,NEAR=.46;let own3=2.4,hand3=2.4,eye3=null,zoom3=1,goodT=0,wait3=20,sn=0,look3=new Float32Array(16),holdT=[],solidB;const hs={catch:8,wind:6,reach:5},solid3=new Float32Array(9000),fing3=new Float32Array(160),side3=new Float32Array([1,0,0,1,0,0]),calm3=new Float32Array([1,1]),here3=new Float32Array(2),pace3=[0,0];const FORMS=6,MAXS=84,SEGS=260,VSEGS=120,SIZE=.46,histRow=new Float32Array(512);
+let STRANDS=42;const near3=true,close3=1,NEAR=.46;let own3=1.6,hand3=1.6,palm3=1.15,eye3=null,zoom3=1,goodT=0,wait3=20,sn=0,look3=new Float32Array(16),holdT=[],solidB;const hs={catch:8,wind:6,reach:5},solid3=new Float32Array(9000),fing3=new Float32Array(160),side3=new Float32Array([1,0,0,1,0,0]),calm3=new Float32Array([1,1]),here3=new Float32Array(2),pace3=[0,0];const FORMS=6,MAXS=84,SEGS=260,VSEGS=120,SIZE=.46,histRow=new Float32Array(512);
 let P={},tex=[],fbo=[],W=0,H=0,pp=0,scale=1,half,quad,lb,buf=new Float32Array(5*12*300),raf=0,last=0,T=0,slow=0,lost=false;
 let fa=S.flow,fbn=S.flow,fm=1,sa=S.shape,sb=S.shape,sm=1,pal=COLORS[CN[S.color]].map(rgb),soft=SOFT[S.shape],changeAt=0;
 const period=()=>45*(4/45)**((S.cycle-1)/99); // seconds between looks
@@ -547,7 +562,7 @@ function feel(frame,dt,eye){
     if(src.targetRayMode==='screen')continue;
     const b=src.hand&&readHand(frame,src),m=b&&b.m,palm=b?[m[188],m[189],m[190]]:src.gripSpace&&spot(frame,src);
     if(!palm){palms.delete(src);continue}seen=true;
-    const k=hand3,g=palm.map((v,i)=>eye3[i]+(v-eye3[i])*k); // pushed out along your line of sight and enlarged to match, so it still lines up with your real hand
+    const k=palm3,g=palm.map((v,i)=>eye3[i]+(v-eye3[i])*hand3); // pushed out along your line of sight to where the sculpture is, only slightly enlarged
     if(b){const want=holds.get(src)?.drag?0:curl(m),G=b.G=(b.G??want)+(want-(b.G??want))*Math.min(1,dt*(want<(b.G??want)?22:12)); // lets go faster than it grabs; carrying the sculpture never snags strands
       for(let i=12;i<400;i+=16)for(let a=0;a<3;a++)m[i+a]=g[a]+(m[i+a]-palm[a])*k;
       drawHand(b,k,G);hold3(b,src,dt);for(const[i,R]of TOUCH)touchAt(m[i*16+12],m[i*16+13],m[i*16+14],R*k*1.15*(1-.7*close3),src.handedness+i,G);
@@ -555,7 +570,7 @@ function feel(frame,dt,eye){
     else{touchAt(...g,.14*k,src.handedness,holds.get(src)?.drag?0:1);circle(g,[1,0,0],[0,1,0],.045,12,.9);circle(g,[0,1,0],[0,0,1],.045,12,.9);circle(g,[0,0,1],[1,0,0],.045,12,.9)} // no finger data: a wire ball
     const h=palms.get(src);if(!h){palms.set(src,{p:g,v:[0,0,0],n:0});continue}
     const e=Math.min(1,dt*14);for(let a=0;a<3;a++)h.v[a]+=((g[a]-h.p[a])/dt-h.v[a])*e;h.p=g;h.n-=dt;
-    if(h.n<=0&&Math.hypot(...h.v)>.35*k){h.n=.26;const s=Math.hypot(...h.v),d=h.v.map(v=>v/s),u=Math.abs(d[1])<.9?[0,1,0]:[1,0,0],X=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+    if(h.n<=0&&Math.hypot(...h.v)>.35*hand3){h.n=.26;const s=Math.hypot(...h.v),d=h.v.map(v=>v/s),u=Math.abs(d[1])<.9?[0,1,0]:[1,0,0],X=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
       let q=X(d,u);const n=Math.hypot(...q);q=q.map(v=>v/n);wakes.push({k,p:g,x:q,y:X(d,q),a:0});if(wakes.length>6)wakes.shift()}}
   for(const w of wakes){const f=1-w.a/1.3;circle(w.p,w.x,w.y,(.07+w.a*.2)*w.k,24,f*f*.6)} // ripples spread from where a hand passed
   for(let i=0;i<hn;i++){const n=i*4,o=i*3,w=lastAt.get(handKey[i]),ok=w&&w.f===tick-1&&Math.hypot(w[0]-handA[n],w[1]-handA[n+1],w[2]-handA[n+2])<.6;
@@ -569,12 +584,12 @@ function xrFrame(now,frame){
   if(morph<1&&(morph=Math.min(1,morph+dt/morphT))===1&&queued){queued=false;shuffle()}
   const pose=frame.getViewerPose(xrRef);if(!pose)return;
   const m=pose.transform.matrix,e=pose.transform.position;
-  if(yaw===null){yaw=Math.atan2(m[8],m[10]);mid=[e.x-Math.sin(yaw)*1.1,e.y-.05,e.z-Math.cos(yaw)*1.1];eye3=null} // the whole thing fits in front of you, within the ghost hands' reach
+  if(yaw===null){yaw=Math.atan2(m[8],m[10]);mid=[e.x-Math.sin(yaw)*.75,e.y-.05,e.z-Math.cos(yaw)*.75];eye3=null} // the whole thing fits in front of you, within the ghost hands' reach
   grab(frame,now);
   {const d=mid.map((v,i)=>v-[e.x,e.y,e.z][i]),far=Math.hypot(...d)||1,carried=[...holds.values()].some(h=>h.drag);
     if(carried){own3+=(Math.min(7,Math.max(.8,far/NEAR))-own3)*Math.min(1,dt*8); // size follows distance only while you carry it, so walking up to it changes nothing
       if(far<.38&&zoom3<SIZE*1.35)mid=mid.map((v,i)=>v+d[i]/far*(.38-far))}
-    hand3+=(Math.min(7,Math.max(1,far/NEAR))-hand3)*Math.min(1,dt*6);big3=zoom3*.25*own3;
+    hand3+=(Math.min(7,Math.max(1,far/NEAR))-hand3)*Math.min(1,dt*6);palm3=hand3**.3;big3=zoom3*.25*own3;
     const now3=[e.x,e.y,e.z];eye3=eye3?eye3.map((v,i)=>v+(now3[i]-v)*Math.min(1,dt*12)):now3}
   drift.on=!!S.cycle;if(S.cycle)drift.pace=Math.max(6,period());drifting(dt);feel(frame,dt,e);
   const c=Math.cos(yaw)*big3,n=Math.sin(yaw)*big3,model=[c,0,-n,0,0,big3,0,0,n,0,c,0,...mid,1];
@@ -594,7 +609,7 @@ function xrFrame(now,frame){
     shared(p,model,model);gl.uniform1i(p.u('vel'),3);gl.uniform1f(p.u('dt'),Math.min(dt,.03));gl.uniform1i(p.u('hands'),hn);if(hn){gl.uniform4fv(p.u('hand'),handA);gl.uniform3fv(p.u('was'),wasA);gl.uniform1fv(p.u('grip'),gripA)}
     tri();simAt=1-simAt;put(B.t);
     {const q=P.grip3,unit4=x=>{gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,x);gl.activeTexture(gl.TEXTURE0)};unit4(holdT[0].x);gl.bindFramebuffer(gl.FRAMEBUFFER,holdT[1].f);gl.viewport(0,0,1,MAXS);
-     shared(q,model,model);gl.uniform1f(q.u('dt'),Math.min(dt,.05));gl.uniform1f(q.u('kCatch'),near3?hs.catch:0);gl.uniform1f(q.u('kNear'),hs.reach/100*hand3);gl.uniform2fv(q.u('calm'),calm3);gl.uniform2fv(q.u('here'),here3);tri();holdT.reverse();unit4(holdT[0].x)}
+     shared(q,model,model);gl.uniform1f(q.u('dt'),Math.min(dt,.05));gl.uniform1f(q.u('kCatch'),near3?hs.catch:0);gl.uniform1f(q.u('kNear'),hs.reach/100*Math.sqrt(hand3*palm3));gl.uniform2fv(q.u('calm'),calm3);gl.uniform2fv(q.u('here'),here3);tri();holdT.reverse();unit4(holdT[0].x)}
     gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.enable(gl.DEPTH_TEST)}
   for(const view of pose.views){
     if(level3)view.requestViewportScale?.([1,.85,.75,.65][level3]);const vp=layer.getViewport(view);if(!vp)continue;gl.viewport(vp.x,vp.y,vp.width,vp.height);
@@ -610,6 +625,7 @@ function xrFrame(now,frame){
     if(wn){ // hands: full strength in the open, dimmer where strands are in front, never hidden
       p=P.wire;gl.useProgram(p.p);gl.uniformMatrix4fv(p.u('VM'),false,I);gl.uniformMatrix4fv(p.u('P'),false,Q);gl.uniform3fv(p.u('tint'),pal[5].map((v,i)=>v*.75+pal[4][i]*.25));
       gl.bindBuffer(gl.ARRAY_BUFFER,wireB);gl.bufferData(gl.ARRAY_BUFFER,wire.subarray(0,wn),gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(0,4,gl.FLOAT,false,32,0);gl.vertexAttribPointer(1,4,gl.FLOAT,false,32,16);
+      gl.uniform1f(p.u('thin'),palm3);
       for(const[wide,power,deep]of[[1,.5,false],[1.2,.75,true],[7,.12,true]]){deep?gl.enable(gl.DEPTH_TEST):gl.disable(gl.DEPTH_TEST);gl.uniform1f(p.u('wide'),wide);gl.uniform1f(p.u('power'),power);gl.drawArrays(gl.TRIANGLES,0,wn/8)}
       gl.enable(gl.DEPTH_TEST);gl.disableVertexAttribArray(1)}
     p=P.dust;shared(p,VM,Q);gl.uniform3fv(p.u('c'),pal[4]);
@@ -632,7 +648,7 @@ async function toggleXR(){
     const lay=new XRWebGLLayer(ses,gl,{antialias:true,depth:true,stencil:false,alpha:true});if('fixedFoveation'in lay)lay.fixedFoveation=.5; // less work at the edges of view
     ses.updateRenderState({baseLayer:lay});
     xrRef=await ses.requestReferenceSpace('local');
-    xrClear=xrMode==='immersive-ar'&&ses.environmentBlendMode!=='opaque'?1:0;yaw=null;zoom3=SIZE;own3=hand3=1.1/NEAR;big3=zoom3*.25*own3;goodT=0;wait3=20;morph=1;queued=false;later=null;goal=null;st={...BASE};phase=.02;turnNo=0;done.form=0;B3=fresh('form',newForm,formGap,5);A3=B3;formA=formB=B3.f;hue={a:S.color,b:S.color};holds.clear();palms.clear();lastAt.clear();bones.clear();calm();layers=8;level3=0;pace=.012;wakes=[];seen=false;
+    xrClear=xrMode==='immersive-ar'&&ses.environmentBlendMode!=='opaque'?1:0;yaw=null;zoom3=SIZE;own3=hand3=.75/NEAR;big3=zoom3*.25*own3;goodT=0;wait3=20;morph=1;queued=false;later=null;goal=null;st={...BASE};phase=.02;turnNo=0;done.form=0;B3=fresh('form',newForm,formGap,5);A3=B3;formA=formB=B3.f;hue={a:S.color,b:S.color};holds.clear();palms.clear();lastAt.clear();bones.clear();calm();layers=8;level3=0;pace=.012;wakes=[];seen=false;
     ses.addEventListener('selectstart',e=>holds.set(e.inputSource,{t:performance.now(),far:0,d:[0,0,0]}));
     ses.addEventListener('selectend',e=>{const h=holds.get(e.inputSource);holds.delete(e.inputSource);if(h&&!h.drag)shuffle()});ses.addEventListener('squeeze',()=>playing?stop():start());
     ses.addEventListener('end',()=>{xr=null;holds.clear();if(!seen)say("XR couldn't see your hands. Allow hand tracking for this site in the browser, then press XR again.");xrUI();size();if(still&&!playing)draw(.016);wake()});
@@ -685,11 +701,11 @@ const LOOKS={
 let A3,B3,hue,morphT=2.8;const FINGERS=[[1,2,3,4],[6,7,8,9],[11,12,13,14],[16,17,18,19],[21,22,23,24]];
 function hold3(b,src,dt){if(close3<.05)return; // tell the strands where the fingers are, and build an invisible hand that hides what is behind it
   const H=src.handedness==='left'?0:1,m=b.m;here3[H]=1;side3.set([m[176],m[177],m[178]],H*3);
-  FINGERS.forEach((J,f)=>J.forEach((i,n)=>fing3.set([m[i*16+12],m[i*16+13],m[i*16+14],Math.max(.0055,b.r[i]||.008)*hand3],(H*5+f)*16+n*4)));
+  FINGERS.forEach((J,f)=>J.forEach((i,n)=>fing3.set([m[i*16+12],m[i*16+13],m[i*16+14],Math.max(.0055,b.r[i]||.008)*palm3],(H*5+f)*16+n*4)));
   const v=palms.get(src)?.v,sp=v?Math.hypot(...v)/hand3:0;pace3[H]+=(sp-pace3[H])*Math.min(1,dt*10);calm3[H]=pace3[H]>.75?0:pace3[H]<.4?1:calm3[H]; // a flick shakes them off
   const tri3=(a,ai,b,bi,c,ci)=>{if(sn>solid3.length-9)return;for(let k=0;k<3;k++){solid3[sn+k]=a[ai+k];solid3[sn+3+k]=b[bi+k];solid3[sn+6+k]=c[ci+k]}sn+=9};
   for(const[s,e]of CHAINS)for(let i=s;i<e;i++)for(let h=0;h<6;h++){const n=i*21+h*3;tri3(ringP,n,ringP,n+3,ringP,n+21);tri3(ringP,n+3,ringP,n+24,ringP,n+21);if(i===e-1&&h>0&&h<5)tri3(ringP,e*21,ringP,e*21+h*3,ringP,e*21+h*3+3)}
-  const pts=[0,5,6,11,16,21,20];for(const o of[-.009*hand3,.009*hand3]){const q=[];for(const i of pts)for(let k=0;k<3;k++)q.push(m[i*16+12+k]+m[180+k]*o);for(let i=1;i<pts.length-1;i++)tri3(q,0,q,i*3,q,i*3+3)}}
+  const pts=[0,5,6,11,16,21,20];for(const o of[-.009*palm3,.009*palm3]){const q=[];for(const i of pts)for(let k=0;k<3;k++)q.push(m[i*16+12+k]+m[180+k]*o);for(let i=1;i<pts.length-1;i++)tri3(q,0,q,i*3,q,i*3+3)}}
 const wantPal=()=>{if(!xr)return COLORS[CN[S.color]].map(rgb);const a=COLORS[CN[hue?hue.a:0]].map(rgb);if(hue&&hue.b!==hue.a)a[5]=rgb(COLORS[CN[hue.b]][3]);return a};
 let st={...BASE};const chips=()=>{},fill=chips,keep=chips;let look='';
 B3={f:formB,g:formB,h:0,t:0};A3=B3;hue={a:S.color,b:S.color};

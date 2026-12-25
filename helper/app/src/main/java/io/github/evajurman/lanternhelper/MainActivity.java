@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
     private TextView detail;
     private TextView hidden;
     private Button button;
+    private Button copy;
     private WaveView waveView;
     private AudioManager audio;
     private boolean showing;
@@ -54,6 +55,16 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56));
         wide.topMargin = dp(16);
         page.addView(button, wide);
+        copy = new Button(this);
+        copy.setAllCaps(false);
+        copy.setTextSize(16);
+        copy.setText("Copy report");
+        copy.setOnClickListener(v -> {
+            getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
+                    android.content.ClipData.newPlainText("Lantern Helper report", ListenService.report));
+            copy.setText("Copied. Paste it into the chat");
+        });
+        page.addView(copy, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52)));
         setContentView(page);
     }
 
@@ -145,6 +156,10 @@ public class MainActivity extends Activity {
         set(hidden, away < 3 ? "" : "While this window was hidden: heard sound for "
                 + ListenService.hiddenHeardMs / 1000 + " of " + away + " seconds");
         set(button, ListenService.running ? "Stop" : "Start listening");
+        copy.setVisibility(ListenService.running ? View.VISIBLE : View.GONE);
+        if (ListenService.running && ListenService.hearing && ListenService.rough) {
+            set(detail, "The shape of the sound is coming through as static, so the visuals will follow its loudness instead. Copy report will help fix this.");
+        }
         waveView.invalidate();
         waveView.postOnAnimation(this::refresh);
     }
@@ -175,14 +190,17 @@ public class MainActivity extends Activity {
                 path.moveTo(0, mid);
                 path.lineTo(width, mid);
             } else {
+                float smooth = (w[0] & 0xff) - 128;
                 for (int i = 0; i < w.length; i++) {
+                    smooth += ((w[i] & 0xff) - 128 - smooth) * 0.25f;
                     float x = width * i / (w.length - 1);
-                    float y = mid - ((w[i] & 0xff) - 128) / 128f * mid * 0.9f;
+                    float y = mid - smooth / 128f * mid * 0.8f;
                     if (i == 0) path.moveTo(x, y);
                     else path.lineTo(x, y);
                 }
             }
             canvas.drawPath(path, paint);
+            canvas.drawLine(0, getHeight() - 8, width * ListenService.loudness, getHeight() - 8, paint); // how loud it is
         }
     }
 }

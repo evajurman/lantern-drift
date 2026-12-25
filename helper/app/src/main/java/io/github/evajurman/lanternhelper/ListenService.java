@@ -28,6 +28,9 @@ public class ListenService extends Service {
     static volatile boolean running;
     static volatile String error;
     static volatile byte[] wave;
+    static volatile boolean rough;
+    static volatile float loudness; // 0 to 1, for the meter
+    static volatile String report = "";
     static volatile boolean hearing;
     static volatile int pages;
     static volatile String linkError;
@@ -41,6 +44,12 @@ public class ListenService extends Service {
     private Handler handler;
     private Visualizer visualizer;
     private Link link;
+    private Sound sound;
+    private boolean asPlayed;
+    private boolean measuring;
+    private long lastReport;
+    private int quietest;
+    private int loudest;
     private long lastTick;
     private long lastHeard;
 
@@ -76,7 +85,13 @@ public class ListenService extends Service {
             visualizer = new Visualizer(0); // 0 means everything the device is playing
             visualizer.setEnabled(false);
             visualizer.setCaptureSize(Visualizer.getCaptureSizeRange()[1]);
-            visualizer.setScalingMode(Visualizer.SCALING_MODE_NORMALIZED); // same picture at any volume
+            // As played keeps soft music soft. Very quiet sound switches to normalized, where 8 bits still
+            // hold a clean shape, and the measured level puts the true loudness back.
+            asPlayed = visualizer.setScalingMode(Visualizer.SCALING_MODE_AS_PLAYED) == Visualizer.SUCCESS;
+            measuring = visualizer.setMeasurementMode(Visualizer.MEASUREMENT_MODE_PEAK_RMS) == Visualizer.SUCCESS;
+            sound = new Sound();
+            quietest = 0;
+            loudest = Sound.NO_LEVEL;
             int result = visualizer.setEnabled(true);
             if (result != Visualizer.SUCCESS) throw new IllegalStateException("code " + result);
             wave = new byte[visualizer.getCaptureSize()];
@@ -102,12 +117,33 @@ public class ListenService extends Service {
         try {
             byte[] next = new byte[visualizer.getCaptureSize()];
             if (visualizer.getWaveForm(next) == Visualizer.SUCCESS) {
-                int peak = 0;
-                for (byte b : next) peak = Math.max(peak, Math.abs((b & 0xff) - 128));
-                if (peak > 2) lastHeard = now;
-                wave = next;
+                int peak = Sound.NO_LEVEL;
+                int rms = Sound.NO_LEVEL;
+                if (measuring) {
+                    Visualizer.MeasurementPeakRms level = new Visualizer.MeasurementPeakRms();
+                    if (visualizer.getMeasurementPeakRms(level) == Visualizer.SUCCESS) {
+                        peak = Math.max(Sound.NO_LEVEL, level.mPeak);
+                        rms = Math.max(Sound.NO_LEVEL, level.mRms);
+                    }
+                }
+                sound.read(next);
+                boolean audible = !sound.silent || peak > -7000;
+                if (audible) lastHeard = now;
+                wave = sound.wave;
+                rough = sound.rough;
+                loudness = peak > Sound.NO_LEVEL ? Math.max(0, Math.min(1, (rms + 6000) / 5000f)) : 0;
+                if (rms > Sound.NO_LEVEL) {
+                    quietest = Math.min(quietest, rms);
+                    loudest = Math.max(loudest, rms);
+                }
+                byte[] packet = sound.packet(peak, rms, asPlayed);
+                if (peak > Sound.NO_LEVEL) scale(peak);
+                if (now - lastReport > 500) {
+                    lastReport = now;
+                    describe(peak, rms, next);
+                }
                 if (link != null) {
-                    link.send(next);
+                    link.send(packet);
                     pages = link.count();
                 }
             }
@@ -123,6 +159,30 @@ public class ListenService extends Service {
         }
         lastTick = now;
         handler.postDelayed(this::tick, 16);
+    }
+
+    /** Picks the setting that keeps the most detail at this loudness. */
+    private void scale(int peak) {
+        boolean want = asPlayed ? peak > -3000 : peak > -2400;
+        if (want == asPlayed) return;
+        int mode = want ? Visualizer.SCALING_MODE_AS_PLAYED : Visualizer.SCALING_MODE_NORMALIZED;
+        if (visualizer.setScalingMode(mode) == Visualizer.SUCCESS) asPlayed = want;
+    }
+
+    /** Facts for working out problems. Goes nowhere unless you press Copy report. */
+    private void describe(int peak, int rms, byte[] raw) {
+        android.media.AudioManager audio = getSystemService(android.media.AudioManager.class);
+        report = "Lantern Helper report\n" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
+                + ", Android " + android.os.Build.VERSION.RELEASE + " (" + android.os.Build.VERSION.SDK_INT + ")"
+                + "\nrate " + visualizer.getSamplingRate() / 1000 + " Hz, samples " + raw.length
+                + ", " + (asPlayed ? "as played" : "normalized") + (sound.signed ? ", centered on 0" : "")
+                + "\nlevel now: peak " + peak / 100f + " dB, average " + rms / 100f + " dB; range so far "
+                + quietest / 100f + " to " + loudest / 100f + " dB"
+                + "\nvolume " + audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) + " of "
+                + audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+                + "\nroughness " + sound.roughness + ", smoothed " + sound.smoothRoughness + (sound.rough ? ", too rough" : "")
+                + "\none snapshot (about 1/50 second): "
+                + android.util.Base64.encodeToString(raw, android.util.Base64.NO_WRAP);
     }
 
     private Notification notification() {

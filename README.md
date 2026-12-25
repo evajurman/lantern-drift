@@ -22,7 +22,7 @@ The built-in tracks are original and generated live in the browser, with no audi
 
 On glasses or a headset with WebXR, open the page in its browser and press **XR**. XR has its own 3D scene: strands that knot, link and weave through each other and leave silky trails, wireframe versions of your hands, and the last second of sound running along the strands. See-through and passthrough devices show it in the room; closed headsets show it on black.
 
-- Your hands work at whatever distance the sculpture is, drawn larger and further out to match
+- Your hands work at whatever distance the sculpture is, reaching out to match
 - Closed or cupped hand: catches strands and drags them along
 - Open palm: slips through with a light stir, and lets go of anything you were holding (allow hand tracking when asked)
 - Quick pinch or trigger: something new
