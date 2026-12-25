@@ -7,7 +7,14 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioPlaybackCaptureConfiguration;
+import android.media.AudioRecord;
 import android.media.audiofx.Visualizer;
+import android.media.projection.MediaProjection;
+import android.media.projection.MediaProjectionManager;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
@@ -16,12 +23,14 @@ import android.os.SystemClock;
 import java.io.IOException;
 
 /**
- * Watches the shape of whatever sound the device is playing.
- * Nothing is recorded or saved, and nothing leaves the device: only the newest snapshot is kept, in memory,
+ * Follows whatever sound the device is playing, as a continuous stream, or in the older way as separate snapshots.
+ * Nothing is recorded or saved, and nothing leaves the device: only the newest moment is kept, in memory,
  * and {@link Link} hands it to Lantern Drift when that page is open here.
  */
 public class ListenService extends Service {
     static final String STOP = "stop";
+    static final String CODE = "code"; // the answer to Android's sharing question, when streaming
+    static final String DATA = "data";
     private static final String CHANNEL = "listening";
 
     // Read by the window. Written only by this service.
@@ -33,6 +42,8 @@ public class ListenService extends Service {
     static volatile float loudness; // 0 to 1, for the meter
     static volatile String report = "";
     static volatile boolean hearing;
+    static volatile boolean streaming;
+    static volatile boolean blocked; // music is playing, but its app won't share the sound
     static volatile int pages;
     static volatile String linkError;
 
@@ -44,6 +55,12 @@ public class ListenService extends Service {
     private HandlerThread thread;
     private Handler handler;
     private Visualizer visualizer;
+    private MediaProjection projection;
+    private AudioRecord record;
+    private AudioManager audio;
+    private final Flow flow = new Flow();
+    private final short[] piece = new short[Flow.FRAMES * 2];
+    private long lastSound;
     private Link link;
     private Sound sound;
     private boolean asPlayed;
@@ -70,8 +87,13 @@ public class ListenService extends Service {
         }
         if (thread != null) return START_NOT_STICKY;
         error = null;
+        Intent consent = intent == null ? null : sharingAnswer(intent);
+        int code = intent == null ? 0 : intent.getIntExtra(CODE, 0);
+        streaming = consent != null;
+        blocked = false;
         try {
-            startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                    | (streaming ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION : 0));
         } catch (RuntimeException e) {
             error = "Android refused to let it run in the background: " + e.getMessage();
             stopSelf();
@@ -80,8 +102,94 @@ public class ListenService extends Service {
         thread = new HandlerThread("listen");
         thread.start();
         handler = new Handler(thread.getLooper());
-        handler.post(this::open);
+        audio = getSystemService(AudioManager.class);
+        if (streaming) handler.post(() -> openStream(code, consent));
+        else handler.post(this::open);
         return START_NOT_STICKY;
+    }
+
+    @SuppressWarnings("deprecation") // the newer call only exists from Android 13
+    private static Intent sharingAnswer(Intent intent) {
+        return intent.getParcelableExtra(DATA);
+    }
+
+    private void openStream(int code, Intent consent) {
+        try {
+            projection = getSystemService(MediaProjectionManager.class).getMediaProjection(code, consent);
+            projection.registerCallback(new MediaProjection.Callback() {
+                @Override
+                public void onStop() {
+                    if (!running) return; // we ended it ourselves
+                    error = "Android stopped sharing the sound. Press Start listening to go on.";
+                    stopSelf();
+                }
+            }, handler);
+            AudioFormat format = new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(Flow.RATE).setChannelMask(AudioFormat.CHANNEL_IN_STEREO).build();
+            int room = AudioRecord.getMinBufferSize(Flow.RATE, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT);
+            record = new AudioRecord.Builder().setAudioFormat(format)
+                    .setBufferSizeInBytes(Math.max(room, Flow.FRAMES * 4 * 6))
+                    .setAudioPlaybackCaptureConfig(new AudioPlaybackCaptureConfiguration.Builder(projection)
+                            .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                            .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                            .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).build())
+                    .build();
+            record.startRecording();
+            if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) throw new IllegalStateException("it never started");
+            lastTick = lastSound = SystemClock.elapsedRealtime();
+            lastHeard = 0;
+            loudest = 0;
+            linkError = null;
+            try {
+                link = new Link();
+            } catch (IOException e) {
+                linkError = "It can hear the music, but can't talk to Lantern Drift: " + e.getMessage();
+            }
+            running = true;
+            handler.post(this::pump);
+        } catch (RuntimeException e) {
+            error = "This device won't share its sound: " + e.getMessage();
+            stopSelf();
+        }
+    }
+
+    /** Passes on one hundredth of a second, then queues itself again. Reading waits until that much has played. */
+    private void pump() {
+        if (record == null) return;
+        int got = record.read(piece, 0, piece.length);
+        if (got < 0) {
+            error = "Lost the sound (code " + got + ").";
+            stopSelf();
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        byte[] packet = flow.packet(piece, got, blocked);
+        boolean playing = audio.isMusicActive();
+        if (!flow.silent) lastHeard = lastSound = now;
+        else if (!playing) lastSound = now;
+        blocked = now - lastSound > 2500; // something has been playing, yet every sample is exactly zero
+        hearing = lastHeard > 0 && now - lastHeard < 600;
+        rough = clipped = false;
+        loudness = flow.level;
+        wave = flow.shape.clone();
+        if (link != null) {
+            link.send(packet, 25);
+            pages = link.count();
+        }
+        if (now - lastReport > 500) {
+            lastReport = now;
+            report = "Lantern Helper report\n" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
+                    + ", Android " + android.os.Build.VERSION.RELEASE + " (" + android.os.Build.VERSION.SDK_INT + ")"
+                    + "\ncontinuous stream, " + record.getSampleRate() + " Hz, " + record.getChannelCount() + " channels"
+                    + "\nmusic playing: " + playing + ", heard: " + hearing + ", blocked: " + blocked
+                    + "\nlevel now " + Math.round(flow.level * 100) + "%, pages connected " + pages;
+        }
+        if (windowHidden) {
+            hiddenMs += now - lastTick;
+            if (hearing) hiddenHeardMs += now - lastTick;
+        }
+        lastTick = now;
+        handler.post(this::pump);
     }
 
     private void open() {
@@ -230,6 +338,7 @@ public class ListenService extends Service {
     public void onDestroy() {
         running = false;
         hearing = false;
+        blocked = false;
         pages = 0;
         wave = null;
         if (thread != null) {
@@ -237,6 +346,10 @@ public class ListenService extends Service {
             handler.post(() -> {
                 if (visualizer != null) visualizer.release();
                 visualizer = null;
+                if (record != null) record.release();
+                record = null;
+                if (projection != null) projection.stop();
+                projection = null;
                 if (link != null) link.close();
                 link = null;
             });

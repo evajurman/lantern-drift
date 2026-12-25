@@ -47,8 +47,13 @@ final class Link {
 
     /** Offers the newest snapshot. A page that is still busy with an older one just skips ahead. */
     void send(byte[] wave) {
+        send(wave, 1);
+    }
+
+    /** Offers a piece of a stream, letting a busy page fall behind by up to this many pieces before the oldest is dropped. */
+    void send(byte[] wave, int behind) {
         synchronized (pages) {
-            for (Page page : pages) page.offer(wave);
+            for (Page page : pages) page.offer(wave, behind);
         }
     }
 
@@ -151,7 +156,7 @@ final class Link {
     private static final class Page implements Runnable {
         private final Socket socket;
         private final OutputStream out;
-        private byte[] next;
+        private final java.util.ArrayDeque<byte[]> next = new java.util.ArrayDeque<>();
         private boolean done;
 
         Page(Socket socket, OutputStream out) {
@@ -165,8 +170,9 @@ final class Link {
             thread.start();
         }
 
-        synchronized void offer(byte[] wave) {
-            next = wave;
+        synchronized void offer(byte[] wave, int behind) {
+            while (next.size() >= behind) next.poll();
+            next.add(wave);
             notifyAll();
         }
 
@@ -177,17 +183,15 @@ final class Link {
         }
 
         private synchronized byte[] take() throws InterruptedException {
-            while (next == null && !done) wait();
-            byte[] wave = next;
-            next = null;
-            return done ? null : wave;
+            while (next.isEmpty() && !done) wait();
+            return done ? null : next.poll();
         }
 
         @Override
         public void run() {
             try {
                 for (byte[] wave = take(); wave != null; wave = take()) {
-                    int n = wave.length; // 1024 at most, so the two-byte length always fits
+                    int n = wave.length; // about 2000 at most, so the two-byte length always fits
                     byte[] frame = new byte[n + 4];
                     frame[0] = (byte) 0x82;
                     frame[1] = 126;

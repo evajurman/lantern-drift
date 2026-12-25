@@ -35,10 +35,10 @@ Forms, colors and styles drift through endless blends, each on its own clock, st
 
 ## Lantern Helper: follow any music app on Android
 
-Web pages can't hear other apps, so `helper/` is a small Android app that can. It passes the shape of whatever the device is playing to Lantern Drift, on that device only. It records nothing, and it answers only this site.
+Web pages can't hear other apps, so `helper/` is a small Android app that can. It passes whatever the device is playing to Lantern Drift, on that device only. It saves nothing, and it answers only this site.
 
 1. Install `lantern-helper.apk` from the [Releases page](https://github.com/evajurman/lantern-drift/releases/tag/helper) (uninstall an older copy first).
-2. Start your music, open Lantern Helper and press **Start listening**.
+2. Start your music, open Lantern Helper and press **Start listening**. Android asks to share or record the screen, because that is how it hands over sound; the app never reads the picture. Some music apps keep their sound private, and the helper says so.
 3. In Lantern Drift, on the same device, press **Device sound**, then **XR**.
 
 GitHub builds the app on every change to `helper/`.

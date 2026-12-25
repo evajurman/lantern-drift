@@ -10,6 +10,9 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.media.AudioManager;
+import android.media.projection.MediaProjectionConfig;
+import android.media.projection.MediaProjectionManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -28,6 +31,9 @@ public class MainActivity extends Activity {
     private TextView hidden;
     private Button button;
     private Button copy;
+    private Button older;
+    private boolean useOlder;
+    private boolean refused;
     private WaveView waveView;
     private AudioManager audio;
     private boolean showing;
@@ -51,7 +57,10 @@ public class MainActivity extends Activity {
         button = new Button(this);
         button.setAllCaps(false);
         button.setTextSize(18);
-        button.setOnClickListener(v -> toggle());
+        button.setOnClickListener(v -> {
+            useOlder = false;
+            toggle();
+        });
         LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56));
         wide.topMargin = dp(16);
         page.addView(button, wide);
@@ -65,6 +74,15 @@ public class MainActivity extends Activity {
             copy.setText("Copied. Paste it into the chat");
         });
         page.addView(copy, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52)));
+        older = new Button(this);
+        older.setAllCaps(false);
+        older.setTextSize(16);
+        older.setText("Use the older method");
+        older.setOnClickListener(v -> {
+            useOlder = true;
+            toggle();
+        });
+        page.addView(older, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52)));
         setContentView(page);
     }
 
@@ -96,7 +114,25 @@ public class MainActivity extends Activity {
         denied = false;
         ListenService.hiddenMs = 0;
         ListenService.hiddenHeardMs = 0;
-        startForegroundService(new Intent(this, ListenService.class));
+        refused = false;
+        if (useOlder) {
+            startForegroundService(new Intent(this, ListenService.class));
+            return;
+        }
+        // Android only shares sound together with the screen, so it asks about both. Only the sound is ever read.
+        MediaProjectionManager sharing = getSystemService(MediaProjectionManager.class);
+        startActivityForResult(Build.VERSION.SDK_INT >= 34
+                ? sharing.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+                : sharing.createScreenCaptureIntent(), 2);
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != 2) return;
+        refused = result != RESULT_OK || data == null;
+        if (!refused) startForegroundService(new Intent(this, ListenService.class)
+                .putExtra(ListenService.CODE, result).putExtra(ListenService.DATA, data));
     }
 
     @Override
@@ -129,15 +165,21 @@ public class MainActivity extends Activity {
         if (denied) {
             set(answer, "Permission needed");
             set(detail, "Android calls it recording audio. This app only looks at the shape of the sound, keeps nothing, and passes it only to Lantern Drift on this device.");
+        } else if (refused && !ListenService.running) {
+            set(answer, "Sharing was turned down");
+            set(detail, "Android asks about the whole screen, but this app only reads the sound. Press Start listening to try again.");
         } else if (ListenService.error != null) {
             set(answer, "It didn't work");
             set(detail, ListenService.error);
         } else if (!ListenService.running) {
             set(answer, "Ready when you are");
-            set(detail, "Play something in any music app, then press Start listening.");
+            set(detail, "Press Start listening. Android will ask to share or record your screen: that is how it hands over sound. This app never looks at the picture.");
         } else if (ListenService.linkError != null) {
             set(answer, "Not connected");
             set(detail, ListenService.linkError);
+        } else if (ListenService.blocked) {
+            set(answer, "This music app keeps its sound private");
+            set(detail, "Android won't pass on sound from the app that is playing. Try another music app, or music in Chrome.");
         } else if (ListenService.pages > 0) {
             set(answer, "Lantern Drift is connected");
             set(detail, ListenService.hearing ? "It's following the music. You can leave this running and go into XR."
@@ -157,6 +199,7 @@ public class MainActivity extends Activity {
                 + ListenService.hiddenHeardMs / 1000 + " of " + away + " seconds");
         set(button, ListenService.running ? "Stop" : "Start listening");
         copy.setVisibility(ListenService.running ? View.VISIBLE : View.GONE);
+        older.setVisibility(ListenService.running ? View.GONE : View.VISIBLE);
         if (ListenService.running && ListenService.hearing && ListenService.rough) {
             set(detail, "The shape of the sound is coming through as static, so the visuals will follow its loudness instead. Copy report will help fix this.");
         }
