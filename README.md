@@ -11,7 +11,12 @@ Mic sound is analyzed live on the device. It is never recorded, played back or u
 
 ## XR
 
-On glasses or a headset with WebXR, open the page in its browser and press **XR**. See-through and passthrough devices show the visuals floating in the room; closed headsets surround you with them. Pinch, or pull the trigger, for the next look. Squeeze a controller grip to play or pause.
+On glasses or a headset with WebXR, open the page in its browser and press **XR**. XR has its own 3D scene: strands that knot, link and weave through each other, with the last second of sound running along them. See-through and passthrough devices show it in the room; closed headsets show it on black.
+
+- Quick pinch or trigger: next form
+- Pinch, hold and move: carry it around
+- Two hands: resize it, up to room size
+- Controller grip: play or pause
 
 ## Run it locally
 
