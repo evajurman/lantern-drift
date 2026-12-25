@@ -46,7 +46,7 @@ h1{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(12px,env(s
 @media(max-height:480px){#mix{display:none}}
 </style>
 <div id="bar">
-<div class="row"><button id="play">Play</button><button id="prev" aria-label="Previous track">Prev</button><button id="next" aria-label="Next track">Next</button><span id="name">Lantern</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in track" disabled hidden><span id="time" hidden></span><label class="vol">Volume<input id="vol" type="range" min="0" max="100" value="70"></label><button id="mic" aria-pressed="false" title="React to sound in the room">Mic</button><button id="open">Open music</button><input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" multiple hidden></div>
+<div class="row"><button id="play">Play</button><button id="prev" aria-label="Previous track">Prev</button><button id="next" aria-label="Next track">Next</button><span id="name">Lantern</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in track" disabled hidden><span id="time" hidden></span><label class="vol">Volume<input id="vol" type="range" min="0" max="100" value="70"></label><button id="link" aria-pressed="false" title="Follow whatever this device is playing, through the Lantern Helper app">Device sound</button><button id="mic" aria-pressed="false" title="React to sound in the room">Mic</button><button id="open">Open music</button><input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" multiple hidden></div>
 <div class="row" id="mix"><label id="cyc">Cycle<input id="cycle" type="range" min="0" max="100" value="50" title="How often the look changes. Far left is off"><output id="every" for="cycle"></output></label><button id="shuf" title="Change the look now (N)">Next look</button><button id="full" title="Full screen (F)">Full screen</button><button id="xr" aria-pressed="false" title="Open in XR glasses or a headset (X)">XR</button></div>
 </div></div>
 <script>{
@@ -152,10 +152,32 @@ const TUNES=[
       if(full&&lay>=24)tone(t,m-12,d,'square',g*.4,1600,0,false,{rise:.02})}
     if(calm&&lay>=38&&s%2===0)hiss(t,.03+.05*(two/32),'highpass',5000,.05,s%4?.5:-.5)}}];
 function beat(until=ac.currentTime+.15){if(!song)return;const T=TUNES[tune],s16=60/T.bpm/4;while(nextT<until){T.play(nextT,step,s16);step++;nextT+=s16}}
+/* Lantern Helper (the Android app in helper/) sees the shape of whatever the device is playing and passes it over on this device only. */
+const HELPER='ws://127.0.0.1:47831/',NF=1024,FR=new Float32Array(NF),FI=new Float32Array(NF),HANN=Float32Array.from({length:NF},(_,i)=>.42-.5*Math.cos(i/NF*6.2832)+.08*Math.cos(i/NF*12.566));
+let link3=null,linkAt=0,linkWant=false,linkTry;
+function linkOff(){linkWant=false;clearTimeout(linkTry);const w=link3;link3=null;if(w){w.onclose=null;w.close()}}
+function linkOpen(first){
+  let ok=false;const w=new WebSocket(HELPER);w.binaryType='arraybuffer';
+  const quit=setTimeout(()=>{if(!ok)w.close()},first?25000:4000); // the browser may be asking for permission
+  w.onopen=()=>{ok=true;clearTimeout(quit);if(!linkWant){w.close();return}
+    if(first){if(playing)halt3();playing=true;say('')}link3=w;tl.fill(0);fd.fill(0);ui();wake()};
+  w.onmessage=e=>{if(w===link3)hear3(new Uint8Array(e.data))};
+  w.onclose=()=>{clearTimeout(quit);if(link3===w)link3=null;if(!linkWant)return;
+    if(ok||!first){tl.fill(0);fd.fill(0);linkTry=setTimeout(()=>linkOpen(false),1500);return} // helper restarted: pick it up again
+    linkWant=false;ui();say("Couldn't reach Lantern Helper. Open it, press Start listening, then press Device sound again.")}}
+function halt3(){const w=linkWant;stop();linkWant=w} // stop whatever was playing, keep the link
+function toggleLink(){if(linkWant){const on=!!link3;linkOff();if(on)stop();else ui();return}linkWant=true;ui();say('Connecting to Lantern Helper. Allow it if the browser asks.');
+  try{linkOpen(true)}catch{linkWant=false;ui();say("This browser won't connect to Lantern Helper.")}}
+function hear3(u){ // one snapshot: 1024 samples, 0-255 around 128
+  const n=Math.min(NF,u.length);let peak=0;for(let i=0;i<n;i++)peak=Math.max(peak,Math.abs(u[i]-128));const quiet=peak<3;linkAt=performance.now();
+  for(let i=0;i<NF;i++){const v=quiet||i>=n?0:(u[i]-128)/128;tl[i*2]=v;if(i)tl[i*2-1]=(tl[i*2-2]+v)/2;FR[i]=v*HANN[i];FI[i]=0}tl[NF*2-1]=tl[NF*2-2];
+  for(let i=1,j=0;i<NF;i++){let b=NF>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){const t=FR[i];FR[i]=FR[j];FR[j]=t}}
+  for(let len=2;len<=NF;len<<=1){const a=-6.283185/len,cr=Math.cos(a),ci=Math.sin(a);for(let i=0;i<NF;i+=len){let wr=1,wi=0;for(let k=0,h=len>>1;k<h;k++){const p=i+k,q=p+h,xr=FR[q]*wr-FI[q]*wi,xi=FR[q]*wi+FI[q]*wr;FR[q]=FR[p]-xr;FI[q]=FI[p]-xi;FR[p]+=xr;FI[p]+=xi;const t=wr*cr-wi*ci;wi=wr*ci+wi*cr;wr=t}}}
+  for(let i=0;i<1024;i++){const k=i>>1,db=20*Math.log10(Math.hypot(FR[k],FI[k])/NF+1e-7),v=Math.min(255,Math.max(0,(db+100)/70*255));fd[i]=fd[i]*.6+v*.4}} // same scale as the browser's own analyser
 const say=t=>{$('msg').textContent=t};
-function ui(){awake();$('play').textContent=playing?'Pause':'Play';$('seek').disabled=cur<0;$('seek').hidden=$('time').hidden=cur<0||!!mic;$('mic').setAttribute('aria-pressed',!!mic);$('mic').textContent=mic?'Mic is on':'Mic';$('name').textContent=mic?'Listening to the room':cur<0?TUNES[tune].name:list[cur].name.replace(/\.[^.]+$/,'')}
+function ui(){awake();$('play').textContent=playing?'Pause':'Play';$('seek').disabled=cur<0;$('seek').hidden=$('time').hidden=cur<0||!!mic||linkWant;$('link').setAttribute('aria-pressed',linkWant);$('link').textContent=link3?'Device sound is on':linkWant?'Connecting':'Device sound';$('mic').setAttribute('aria-pressed',!!mic);$('mic').textContent=mic?'Mic is on':'Mic';$('name').textContent=mic?'Listening to the room':linkWant?'Following this device':cur<0?TUNES[tune].name:list[cur].name.replace(/\.[^.]+$/,'')}
 async function start(){
-  micOff();try{initAudio();await ac.resume();
+  micOff();linkOff();try{initAudio();await ac.resume();
     if(cur>=0)await el.play();else{clearInterval(timer);if(!song)newSong();nextT=Math.max(nextT,ac.currentTime+.06);timer=setInterval(()=>beat(),40);beat()}
     playing=true;say('');wake()}catch(e){if(e.name!=='AbortError')say("Couldn't start the sound. Press play again, or try another file.")}
   ui()}
@@ -170,11 +192,11 @@ async function micOn(){
     playing=true;say('');wake()
   }catch(e){say(e.name==='NotFoundError'?'No microphone found on this device.':e.name==='NotAllowedError'?"Microphone is blocked. Allow it for this site in your browser or app settings, then press Mic again.":"Couldn't start the microphone. Another app may be using it.")}
   $('mic').disabled=false;ui()}
-function stop(){playing=false;micOff();clearInterval(timer);el?.pause();ac?.suspend();ui()}
+function stop(){playing=false;micOff();linkOff();clearInterval(timer);el?.pause();ac?.suspend();ui()}
 function skip(d){ // the built-in tracks come first, then any files you opened
   const n=TUNES.length,all=n+list.length,at=((cur<0?tune:n+cur)+d+all)%all;
   if(at>=n){track(at-n);return}
-  el?.pause();cur=-1;tune=at;if(ac)hush();save();if(playing||mic)start();else ui()}
+  el?.pause();cur=-1;tune=at;if(ac)hush();save();if(playing||mic||linkWant)start();else ui()}
 function track(i){if(!list.length)return;clearInterval(timer);if(ac)hush();cur=(i+list.length)%list.length;if(url)URL.revokeObjectURL(url);el.src=url=URL.createObjectURL(list[cur]);start()}
 function add(files){const a=[...files].filter(f=>/^audio|^video/.test(f.type)||/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name));
   if(!a.length){say('No audio files there. MP3, M4A, WAV, OGG and FLAC work in most browsers.');return}initAudio();const at=list.length;list.push(...a);track(at)}
@@ -185,9 +207,9 @@ const N=512,L=new Float32Array(N),R=new Float32Array(N),SP=new Float32Array(64),
 let gate=1,hush3=1,agc=.3,bass=0,avg=0,hit=0,level=0;
 function listen(t){
   let peak=0,b=0;
-  if(playing&&anL){
-    anL.getFloatTimeDomainData(tl);if(mic)tr.set(tl.subarray(110));else anR.getFloatTimeDomainData(tr); // a mic is mono, so the second trace is the first, slightly later
-    anL.getByteFrequencyData(fd);
+  if(playing&&(linkWant||anL)){
+    if(linkWant){if(performance.now()-linkAt>400){tl.fill(0);fd.fill(0)}tr.set(tl.subarray(110))}else{anL.getFloatTimeDomainData(tl);if(mic)tr.set(tl.subarray(110));else anR.getFloatTimeDomainData(tr)} // a mic is mono, so the second trace is the first, slightly later
+    if(!linkWant)anL.getByteFrequencyData(fd);
     let z=0;while(z<900&&!(tl[z]<=0&&tl[z+1]>0))z++;if(z===900)z=0; // steady the trace
     for(let i=0;i<N;i++){L[i]=tl[z+i*2];R[i]=tr[z+i*2];peak=Math.max(peak,Math.abs(L[i]),Math.abs(R[i]))}
     for(let i=0;i<64;i++){const a=Math.floor(1.5*1.1**i),k=Math.min(1000,Math.max(a,i+1));SP[i]+=((fd[k]/255)**1.6-SP[i])*.4}
@@ -290,14 +312,14 @@ vec4 cell(sampler2D s,float j,float u){ // smooth curve through the simulated po
  float x=clamp(u,0.,1.)*95.,i=floor(x),f=x-i;int y=int(j*count),n=int(i);vec4 k=vec4((1.-f)*(1.-f)*(1.-f),3.*f*f*f-6.*f*f+4.,-3.*f*f*f+3.*f*f+3.*f+1.,f*f*f)/6.;
  return texelFetch(s,ivec2(max(n-1,0),y),0)*k.x+texelFetch(s,ivec2(n,y),0)*k.y+texelFetch(s,ivec2(min(n+1,95),y),0)*k.z+texelFetch(s,ivec2(min(n+2,95),y),0)*k.w;}
 // held: one row per strand. x where along it, y how wound on (0-1), z which finger, w its score
-uniform sampler2D held;uniform vec4 fing[40];uniform vec3 side[2];uniform mat4 look;uniform float kWind,kClose;const float SPAN3=.15;float wound;
+uniform sampler2D held;uniform vec4 fing[40];uniform vec3 side[2];uniform mat4 look;uniform float kWind,kClose,kScale;const float SPAN3=.15;float wound;
 vec4 hold(float j){return texelFetch(held,ivec2(0,int(j*count)),0);}
 vec3 coil(vec3 p,float j,float u,float much){ // the spiral is drawn, not simulated, so it stays smooth whatever the tracking does
  vec4 c=hold(j);wound=0.;float x=(u-c.x)/SPAN3;if(c.y<.004||abs(x)>=1.)return p;
  int f=int(c.z+.5);float s1=fract(j*77.7),way=fract(j*31.3)<.5?-1.:1.,y=clamp(.55+(s1-.5)*.22+x*.4,0.,1.)*3.;int i=min(int(y),2),b=f*4;float q=y-float(i);
  vec3 t0=normalize(fing[b+min(i+1,3)].xyz-fing[b+max(i-1,0)].xyz),t1=normalize(fing[b+min(i+2,3)].xyz-fing[b+i].xyz),T=normalize(mix(t0,t1,q));
  vec4 A=mix(fing[b+i],fing[b+i+1],q);vec3 X=side[f/5];X=normalize(X-T*dot(X,T));vec3 Y=cross(T,X);
- float th=s1*TAU+way*(now*.45+x*kWind*.5*TAU*c.y),R=A.w*(1.28+.5*s1)+.012*(1.-c.y);
+ float th=s1*TAU+way*(now*.45+x*kWind*.5*TAU*c.y),R=A.w*(1.28+.5*s1)+A.w*1.5*(1.-c.y);
  wound=much*c.y*(1.-smoothstep(.45,1.,abs(x)));return mix(p,(look*vec4(A.xyz+(X*cos(th)+Y*sin(th))*R,1.)).xyz,wound*wound*(3.-2.*wound));}
 float crowd(float j,float v){ // same number of points, bunched where the loops are
  vec4 c=hold(j);float a=clamp(c.x-SPAN3,0.,1.),b=clamp(c.x+SPAN3,0.,1.),m=mix(b-a,.62,c.y*step(.004,c.y)),l=(1.-m)*a/max(a+1.-b,1e-4);
@@ -313,7 +335,7 @@ void main(){ivec2 q=ivec2(gl_FragCoord.xy),l=ivec2(max(q.x-1,0),q.y),r=ivec2(min
  V+=((texelFetch(vel,l,0).xyz+texelFetch(vel,r,0).xyz)*.5-V)*(1.-exp(-dt*9.));V*=exp(-dt*.8);D+=V*dt;float near=0.;
  for(int i=0;i<hands;i++){vec3 h=hand[i].xyz,m=h-was[i],X=base+D;float R=hand[i].w,G=grip[i];R*=mix(.6,1.,G); // open hand 0: slips through with a light stir. closed hand 1: holds on
   vec3 c=was[i]+m*clamp(dot(X-was[i],m)/max(dot(m,m),1e-7),0.,1.),d=X-c;float e=length(d)+1e-4,w=1.-smoothstep(R*.8,R*2.,e); // the whole sweep since last frame, so fast hands don't skip through
-  vec3 go=m/dt;go*=min(1.,3.5/(length(go)+1e-4));D+=((h-c)*w+d/e*max(R-e,0.)*.6)*G*G+d/e*max(R-e,0.)*.05*(1.-G);
+  vec3 go=m/dt;go*=min(1.,3.5*max(1.,kScale)/(length(go)+1e-4));D+=((h-c)*w+d/e*max(R-e,0.)*.6)*G*G+d/e*max(R-e,0.)*.05*(1.-G);
   V+=(go-V)*(1.-exp(-dt*(40.*w*G*G+mix(.9,7.,G)*exp(-e*e/(R*R*7.)))));near=max(near,exp(-max(e-R,0.)*16.));}
  float n=length(D);if(n>1.5)D*=1.5/n;if(!(n<50.)){D=vec3(0.);V=vec3(0.);T=vec3(0.);}
  oD=vec4(D,near);oV=vec4(V,0.);oT=vec4(T+(D-T)*(1.-exp(-dt*.85)),0.);}`;
@@ -321,7 +343,7 @@ const STRAND=PATH+`uniform float glow,segs;out float e,v,g,h;out float far;
 void main(){t=now;ago=0.;float j=(float(gl_InstanceID)+.5)/count,u=float(gl_VertexID/2)/segs,sd=float(gl_VertexID%2)*2.-1.,E=.5/segs;
  float q0=u;u=crowd(j,q0);vec3 a=at(j,crowd(j,q0-E)),b=at(j,crowd(j,q0+E)),c=at(j,u);
  float d=length(c);vec3 n=normalize(cross(b-a,c)+1e-7);float env=past(j,u).g;
- float w=max(.0017*(.6+.9*fract(j*13.7))*(1.+env*1.2),d*.0012)*smoothstep(.1,.35,d);w=shown(j)*kThick*mix(1.,mix(.5,.8,wound),kClose)*min(w,d*.0034)*mix(.4,1.,smoothstep(.05,.4,env)); // near or quiet strands stay fine, not bars
+ float w=max(.0017*kScale*(.6+.9*fract(j*13.7))*(1.+env*1.2),d*.0012)*smoothstep(.1,.35,d);w=shown(j)*kThick*mix(1.,mix(.5,.8,wound),kClose)*min(w,d*.0034)*mix(.4,1.,smoothstep(.05,.4,env)); // near or quiet strands stay fine, not bars
  float side=length(cross(normalize(b-a+1e-7),c/d));c+=n*sd*w*(glow>1.5?mix(1.,glow,smoothstep(.05,.5,side)):kBody);e=sd;v=u;h=fract(j*5.77);far=d;g=shown(j)*(.34+1.7*env*env+.25*env+.55*cell(pull,j,u).w)*smoothstep(.1,.4,d)*mix(1.,smoothstep(0.,.06,u)*smoothstep(1.,.94,u),.85)*(1.+.9*wound)*mix(1.,mix(.42,1.5,wound),kClose);
  gl_Position=P*vec4(c,1.);}`;
 const STRANDF=`#version 300 es
@@ -339,7 +361,7 @@ void main(){int id=gl_InstanceID;float n=floor(float(id)/layers),lay=float(id)-n
  ago=(lay+float(gl_VertexID%2))/layers;t=now-ago*mix(SPAN[fa],SPAN[fb],mixf)*kLen;vec3 p=path(j,u);
  p.xy=rot(ago*ago*.6*(fract(j*3.7)-.3))*p.xy;p*=1.+.26*ago*ago;
  float loose=ago*sqrt(ago);p+=loose*kCurl*(.27*sin(p.yzx*2.9+vec3(0.,2.1,4.2)+now*.35)+.09*sin(p.zxy*6.7+vec3(1.3,3.7,.4)-now*.5+j*9.)); // older light curls and loosens like smoke
- vec4 D=cell(pull,j,u);vec3 lag=cell(trail,j,u).xyz-D.xyz;vec3 c=(VM*vec4(p,1.)).xyz+turn*(D.xyz+lag*(min(1.,.3/(length(lag)+1e-4))*smoothstep(0.,.9,ago)));c=coil(c,j,u,(1.-ago)*(1.-ago)); // smoke follows a dragged strand late
+ vec4 D=cell(pull,j,u);vec3 lag=cell(trail,j,u).xyz-D.xyz;vec3 c=(VM*vec4(p,1.)).xyz+turn*(D.xyz+lag*(min(1.,.18*kScale/(length(lag)+1e-4))*smoothstep(0.,.9,ago)));c=coil(c,j,u,(1.-ago)*(1.-ago)); // smoke follows a dragged strand late
  float d=length(c),en=past(j,u).g;e=ago;v=u;h=fract(j*5.77);far=d;
  g=shown(j)*mix(SMOKE[fa],SMOKE[fb],mixf)*(.2+1.2*en*en+.4*en)*(1.-.8*D.w)*smoothstep(.12,.5,d)*smoothstep(0.,.08,u)*smoothstep(1.,.92,u);gl_Position=P*vec4(c,1.);}`;
 const VEILF=`#version 300 es
@@ -369,7 +391,7 @@ precision mediump float;out vec4 o;void main(){o=vec4(0.);}`;
 const WIRE=`#version 300 es
 precision highp float;in vec4 a,b;uniform mat4 VM,P;uniform float wide;out float e,g;
 void main(){vec3 p=(VM*vec4(a.xyz,1.)).xyz,q=(VM*vec4(b.xyz,1.)).xyz;vec3 n=normalize(cross(q-p,p)+1e-9);float d=length(p);
- e=sign(a.w);g=b.w;p+=n*a.w*max(.0011,d*.0011)*wide;gl_Position=P*vec4(p,1.);}`;
+ e=sign(a.w);g=b.w;p+=n*a.w*max(.0011,d*.0024)*wide;p*=.988;gl_Position=P*vec4(p,1.);}`;
 const WIREF=`#version 300 es
 precision highp float;in float e,g;out vec4 o;uniform vec3 tint;uniform float power;void main(){vec3 k=min(tint*(exp(-e*e*5.)-.0067)*g*power,1.);o=vec4(k,max(k.r,max(k.g,k.b)));}`;
 const DUST=PATH+`in vec2 a;in vec4 b;out vec2 q;out float g;
@@ -381,7 +403,7 @@ const DUSTF=`#version 300 es
 precision highp float;in vec2 q;in float g;out vec4 o;uniform vec3 c;void main(){float e=max(exp(-dot(q,q)*4.)-.018,0.)*max(g,0.);vec3 k=c*e;o=vec4(k,max(k.r,max(k.g,k.b)));}`;
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 let xr=null,xrRef,xrLast=0,xrClear=0,yaw=null,mid=[0,0,0],big3=1,swell=0,dustB,wireB,seen=false,sims=[],simAt=0,layers=8,level3=0,pace=.012,histT,row=0,rowT=0,formA=0,formB=0,morph=1,queued=false;
-let STRANDS=42;let near3=false,close3=0,zoom3=1,goodT=0,wait3=20,sn=0,look3=new Float32Array(16),holdT=[],solidB;const hs={catch:8,wind:6,reach:5},solid3=new Float32Array(9000),fing3=new Float32Array(160),side3=new Float32Array([1,0,0,1,0,0]),calm3=new Float32Array([1,1]),here3=new Float32Array(2),pace3=[0,0];const FORMS=6,MAXS=84,SEGS=260,VSEGS=120,SIZE=.46,histRow=new Float32Array(512);
+let STRANDS=42;const near3=true,close3=1,NEAR=.46;let own3=2.4,hand3=2.4,eye3=null,zoom3=1,goodT=0,wait3=20,sn=0,look3=new Float32Array(16),holdT=[],solidB;const hs={catch:8,wind:6,reach:5},solid3=new Float32Array(9000),fing3=new Float32Array(160),side3=new Float32Array([1,0,0,1,0,0]),calm3=new Float32Array([1,1]),here3=new Float32Array(2),pace3=[0,0];const FORMS=6,MAXS=84,SEGS=260,VSEGS=120,SIZE=.46,histRow=new Float32Array(512);
 let P={},tex=[],fbo=[],W=0,H=0,pp=0,scale=1,half,quad,lb,buf=new Float32Array(5*12*300),raf=0,last=0,T=0,slow=0,lost=false;
 let fa=S.flow,fbn=S.flow,fm=1,sa=S.shape,sb=S.shape,sm=1,pal=COLORS[CN[S.color]].map(rgb),soft=SOFT[S.shape],changeAt=0;
 const period=()=>45*(4/45)**((S.cycle-1)/99); // seconds between looks
@@ -469,7 +491,7 @@ let tick=0;
 function loop(now){
   raf=0;if(lost||xr)return;const real=(now-last)/1000;last=now;const dt=Math.min(.05,Math.max(.001,real));draw(dt);
   if(real<.5){slow+=(real-slow)*.04;if(slow>.03&&scale>.5&&now>4000){scale*=.8;slow=.016;size()}}
-  if(++tick%12===0&&cur>=0&&!mic){$('time').textContent=fmt(el.currentTime)+' / '+fmt(el.duration);if(document.activeElement!==$('seek')||!held)$('seek').value=el.duration?el.currentTime/el.duration*1000:0}
+  if(++tick%12===0&&cur>=0&&!mic&&!linkWant){$('time').textContent=fmt(el.currentTime)+' / '+fmt(el.duration);if(document.activeElement!==$('seek')||!held)$('seek').value=el.duration?el.currentTime/el.duration*1000:0}
   if(playing||!still)raf=requestAnimationFrame(loop)}
 function wake(){if(gl&&!raf&&!xr){last=performance.now();raf=requestAnimationFrame(loop)}}
 
@@ -489,7 +511,7 @@ function grab(frame,now){
   for(const[src,h]of holds){const p=spot(frame,src);h.d=[0,0,0];if(!p)continue;if(h.p){h.d=p.map((v,i)=>v-h.p[i]);h.far+=Math.hypot(...h.d)}h.p=p;if(h.far>.05&&now-h.t>180||now-h.t>450)h.drag=true}
   const a=[...holds.values()].filter(h=>h.p);
   if(a.length===2){const gap=Math.hypot(...a[0].p.map((v,i)=>v-a[1].p[i]));a[0].drag=a[1].drag=true;if(a[0].gap)zoom3=Math.min(3,Math.max(.15,zoom3*(gap/a[0].gap)));a[0].gap=gap}
-  else if(a[0]){a[0].gap=0;if(a[0].drag)mid=mid.map((v,i)=>v+a[0].d[i]*(3-1.7*close3))}}
+  else if(a[0]){a[0].gap=0;if(a[0].drag)mid=mid.map((v,i)=>v+a[0].d[i]*(1.3+(hand3-1)*.65))}}
 // hands move strands all the time, no gesture needed; a held controller works too
 // everything here runs every frame with hands in view, so it writes straight into fixed arrays instead of making new lists
 const TOUCH=[[0,.085],[11,.13],[4,.055],[9,.055],[14,.055],[19,.05],[24,.05]]; // joint number, size
@@ -525,8 +547,7 @@ function feel(frame,dt,eye){
     if(src.targetRayMode==='screen')continue;
     const b=src.hand&&readHand(frame,src),m=b&&b.m,palm=b?[m[188],m[189],m[190]]:src.gripSpace&&spot(frame,src);
     if(!palm){palms.delete(src);continue}seen=true;
-    // reaching out stretches the hand: at your side it matches yours, at arm's length it is over a meter further and a little bigger
-    const dx=palm[0]-eye.x,dy=palm[1]-eye.y+.22,dz=palm[2]-eye.z,l=Math.hypot(dx,dy,dz)||1,x=(1-close3)*Math.min(1.4,10*Math.max(0,l-.27)**2)/l,k=1+x*l*.6,g=[palm[0]+dx*x,palm[1]+dy*x,palm[2]+dz*x];
+    const k=hand3,g=palm.map((v,i)=>eye3[i]+(v-eye3[i])*k); // pushed out along your line of sight and enlarged to match, so it still lines up with your real hand
     if(b){const want=holds.get(src)?.drag?0:curl(m),G=b.G=(b.G??want)+(want-(b.G??want))*Math.min(1,dt*(want<(b.G??want)?22:12)); // lets go faster than it grabs; carrying the sculpture never snags strands
       for(let i=12;i<400;i+=16)for(let a=0;a<3;a++)m[i+a]=g[a]+(m[i+a]-palm[a])*k;
       drawHand(b,k,G);hold3(b,src,dt);for(const[i,R]of TOUCH)touchAt(m[i*16+12],m[i*16+13],m[i*16+14],R*k*1.15*(1-.7*close3),src.handedness+i,G);
@@ -534,25 +555,27 @@ function feel(frame,dt,eye){
     else{touchAt(...g,.14*k,src.handedness,holds.get(src)?.drag?0:1);circle(g,[1,0,0],[0,1,0],.045,12,.9);circle(g,[0,1,0],[0,0,1],.045,12,.9);circle(g,[0,0,1],[1,0,0],.045,12,.9)} // no finger data: a wire ball
     const h=palms.get(src);if(!h){palms.set(src,{p:g,v:[0,0,0],n:0});continue}
     const e=Math.min(1,dt*14);for(let a=0;a<3;a++)h.v[a]+=((g[a]-h.p[a])/dt-h.v[a])*e;h.p=g;h.n-=dt;
-    if(h.n<=0&&Math.hypot(...h.v)>.35){h.n=.26;const s=Math.hypot(...h.v),d=h.v.map(v=>v/s),u=Math.abs(d[1])<.9?[0,1,0]:[1,0,0],X=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-      let q=X(d,u);const n=Math.hypot(...q);q=q.map(v=>v/n);wakes.push({p:g,x:q,y:X(d,q),a:0});if(wakes.length>6)wakes.shift()}}
-  for(const w of wakes){const f=1-w.a/1.3;circle(w.p,w.x,w.y,.07+w.a*.2,24,f*f*.6)} // ripples spread from where a hand passed
+    if(h.n<=0&&Math.hypot(...h.v)>.35*k){h.n=.26;const s=Math.hypot(...h.v),d=h.v.map(v=>v/s),u=Math.abs(d[1])<.9?[0,1,0]:[1,0,0],X=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+      let q=X(d,u);const n=Math.hypot(...q);q=q.map(v=>v/n);wakes.push({k,p:g,x:q,y:X(d,q),a:0});if(wakes.length>6)wakes.shift()}}
+  for(const w of wakes){const f=1-w.a/1.3;circle(w.p,w.x,w.y,(.07+w.a*.2)*w.k,24,f*f*.6)} // ripples spread from where a hand passed
   for(let i=0;i<hn;i++){const n=i*4,o=i*3,w=lastAt.get(handKey[i]),ok=w&&w.f===tick-1&&Math.hypot(w[0]-handA[n],w[1]-handA[n+1],w[2]-handA[n+2])<.6;
     for(let a=0;a<3;a++)wasA[o+a]=ok?w[a]:handA[n+a];const v=w||[0,0,0];for(let a=0;a<3;a++)v[a]=handA[n+a];v.f=tick;if(!w)lastAt.set(handKey[i],v)}
   tick++}
 function xrFrame(now,frame){
   if(!xr)return;xr.requestAnimationFrame(xrFrame);if(lost)return;
   const dt=Math.min(.05,Math.max(.001,(now-xrLast)/1000));xrLast=now;
-  if(playing&&cur<0&&!mic)beat(); // page timers can be slowed down while glasses are in use
+  if(playing&&cur<0&&!mic&&!linkWant)beat(); // page timers can be slowed down while glasses are in use
   draw(dt);remember(dt);swell+=(Math.min(1,bass*.7+hit*.5)*level-swell)*Math.min(1,dt*7);
   if(morph<1&&(morph=Math.min(1,morph+dt/morphT))===1&&queued){queued=false;shuffle()}
   const pose=frame.getViewerPose(xrRef);if(!pose)return;
   const m=pose.transform.matrix,e=pose.transform.position;
-  if(yaw===null){yaw=Math.atan2(m[8],m[10]);mid=[e.x-Math.sin(yaw)*1.75,e.y-.06,e.z-Math.cos(yaw)*1.75]} // the whole thing fits in front of you, within the ghost hands' reach
+  if(yaw===null){yaw=Math.atan2(m[8],m[10]);mid=[e.x-Math.sin(yaw)*1.1,e.y-.05,e.z-Math.cos(yaw)*1.1];eye3=null} // the whole thing fits in front of you, within the ghost hands' reach
   grab(frame,now);
   {const d=mid.map((v,i)=>v-[e.x,e.y,e.z][i]),far=Math.hypot(...d)||1,carried=[...holds.values()].some(h=>h.drag);
-    if(!near3&&carried&&far<.78&&zoom3<SIZE*1.35)near3=true;else if(near3&&far>1.05)near3=false; // only when carried in, so walking up to it changes nothing
-    close3+=((near3?1:0)-close3)*Math.min(1,dt*4);if(near3&&far<.38)mid=mid.map((v,i)=>v+d[i]/far*(.38-far));big3=zoom3*(1-.75*close3)}
+    if(carried){own3+=(Math.min(7,Math.max(.8,far/NEAR))-own3)*Math.min(1,dt*8); // size follows distance only while you carry it, so walking up to it changes nothing
+      if(far<.38&&zoom3<SIZE*1.35)mid=mid.map((v,i)=>v+d[i]/far*(.38-far))}
+    hand3+=(Math.min(7,Math.max(1,far/NEAR))-hand3)*Math.min(1,dt*6);big3=zoom3*.25*own3;
+    const now3=[e.x,e.y,e.z];eye3=eye3?eye3.map((v,i)=>v+(now3[i]-v)*Math.min(1,dt*12)):now3}
   drift.on=!!S.cycle;if(S.cycle)drift.pace=Math.max(6,period());drifting(dt);feel(frame,dt,e);
   const c=Math.cos(yaw)*big3,n=Math.sin(yaw)*big3,model=[c,0,-n,0,0,big3,0,0,n,0,c,0,...mid,1];
   // if frames run long, thin the smoke before anything stutters
@@ -564,14 +587,14 @@ function xrFrame(now,frame){
   gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.depthMask(true);gl.clearColor(0,0,0,xrClear?0:1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.bindTexture(gl.TEXTURE_2D,histT);
   let rot=null;const shared=(p,VM,Q)=>{gl.useProgram(p.p);gl.uniformMatrix4fv(p.u('VM'),false,VM);gl.uniformMatrix4fv(p.u('P'),false,Q);gl.uniform1f(p.u('now'),T);gl.uniform1f(p.u('swell'),swell);
-    gl.uniform1f(p.u('mixf'),ease);gl.uniform1f(p.u('head'),row+rowT);gl.uniform1f(p.u('count'),STRANDS);for(const n in st)gl.uniform1f(p.u('k'+n[0].toUpperCase()+n.slice(1)),st[n]);gl.uniform1f(p.u('kDot'),st.dot*Math.min(1,big3/.3));gl.uniform1f(p.u('kWind'),hs.wind);gl.uniform1f(p.u('kClose'),close3);gl.uniform1f(p.u('kFill'),st.fill*(1-.38*close3));gl.uniform1f(p.u('kGlow'),st.glow*(1-.4*close3));gl.uniform1f(p.u('kSmoke'),st.smoke*(1-.3*close3));gl.uniform1i(p.u('held'),4);gl.uniform4fv(p.u('fing'),fing3);gl.uniform3fv(p.u('side'),side3);gl.uniformMatrix4fv(p.u('look'),false,look3);gl.uniform1f(p.u('kBody'),Math.min(1,st.line/.3));gl.uniform1i(p.u('ga'),A3.g);gl.uniform1i(p.u('gb'),B3.g);gl.uniform1f(p.u('ha'),A3.h);gl.uniform1f(p.u('hb'),B3.h);gl.uniform1f(p.u('ta'),A3.t);gl.uniform1f(p.u('tb'),B3.t);gl.uniform1i(p.u('fa'),formA);gl.uniform1i(p.u('fb'),formB);
+    gl.uniform1f(p.u('mixf'),ease);gl.uniform1f(p.u('head'),row+rowT);gl.uniform1f(p.u('count'),STRANDS);for(const n in st)gl.uniform1f(p.u('k'+n[0].toUpperCase()+n.slice(1)),st[n]);gl.uniform1f(p.u('kDot'),st.dot*.38*hand3);gl.uniform1f(p.u('kScale'),hand3);gl.uniform1f(p.u('kWind'),hs.wind);gl.uniform1f(p.u('kClose'),close3);gl.uniform1f(p.u('kFill'),st.fill*(1-.38*close3));gl.uniform1f(p.u('kGlow'),st.glow*(1-.4*close3));gl.uniform1f(p.u('kSmoke'),st.smoke*(1-.3*close3));gl.uniform1i(p.u('held'),4);gl.uniform4fv(p.u('fing'),fing3);gl.uniform3fv(p.u('side'),side3);gl.uniformMatrix4fv(p.u('look'),false,look3);gl.uniform1f(p.u('kBody'),Math.min(1,st.line/.3));gl.uniform1i(p.u('ga'),A3.g);gl.uniform1i(p.u('gb'),B3.g);gl.uniform1f(p.u('ha'),A3.h);gl.uniform1f(p.u('hb'),B3.h);gl.uniform1f(p.u('ta'),A3.t);gl.uniform1f(p.u('tb'),B3.t);gl.uniform1i(p.u('fa'),formA);gl.uniform1i(p.u('fb'),formB);
     gl.uniform1i(p.u('hist'),0);gl.uniform1i(p.u('pull'),1);gl.uniform1i(p.u('trail'),2);if(rot)gl.uniformMatrix3fv(p.u('turn'),false,rot)};
   {const A=sims[simAt],B=sims[1-simAt],p=P.sim;gl.bindFramebuffer(gl.FRAMEBUFFER,B.f);gl.viewport(0,0,96,STRANDS);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
     const put=x=>{for(const i of[1,2,3]){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,x&&x[[0,0,2,1][i]])}gl.activeTexture(gl.TEXTURE0)};put(A.t);
     shared(p,model,model);gl.uniform1i(p.u('vel'),3);gl.uniform1f(p.u('dt'),Math.min(dt,.03));gl.uniform1i(p.u('hands'),hn);if(hn){gl.uniform4fv(p.u('hand'),handA);gl.uniform3fv(p.u('was'),wasA);gl.uniform1fv(p.u('grip'),gripA)}
     tri();simAt=1-simAt;put(B.t);
     {const q=P.grip3,unit4=x=>{gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,x);gl.activeTexture(gl.TEXTURE0)};unit4(holdT[0].x);gl.bindFramebuffer(gl.FRAMEBUFFER,holdT[1].f);gl.viewport(0,0,1,MAXS);
-     shared(q,model,model);gl.uniform1f(q.u('dt'),Math.min(dt,.05));gl.uniform1f(q.u('kCatch'),near3?hs.catch:0);gl.uniform1f(q.u('kNear'),hs.reach/100);gl.uniform2fv(q.u('calm'),calm3);gl.uniform2fv(q.u('here'),here3);tri();holdT.reverse();unit4(holdT[0].x)}
+     shared(q,model,model);gl.uniform1f(q.u('dt'),Math.min(dt,.05));gl.uniform1f(q.u('kCatch'),near3?hs.catch:0);gl.uniform1f(q.u('kNear'),hs.reach/100*hand3);gl.uniform2fv(q.u('calm'),calm3);gl.uniform2fv(q.u('here'),here3);tri();holdT.reverse();unit4(holdT[0].x)}
     gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.enable(gl.DEPTH_TEST)}
   for(const view of pose.views){
     if(level3)view.requestViewportScale?.([1,.85,.75,.65][level3]);const vp=layer.getViewport(view);if(!vp)continue;gl.viewport(vp.x,vp.y,vp.width,vp.height);
@@ -609,7 +632,7 @@ async function toggleXR(){
     const lay=new XRWebGLLayer(ses,gl,{antialias:true,depth:true,stencil:false,alpha:true});if('fixedFoveation'in lay)lay.fixedFoveation=.5; // less work at the edges of view
     ses.updateRenderState({baseLayer:lay});
     xrRef=await ses.requestReferenceSpace('local');
-    xrClear=xrMode==='immersive-ar'&&ses.environmentBlendMode!=='opaque'?1:0;yaw=null;big3=zoom3=SIZE;near3=false;close3=0;goodT=0;wait3=20;morph=1;queued=false;later=null;goal=null;st={...BASE};phase=.02;turnNo=0;done.form=0;B3=fresh('form',newForm,formGap,5);A3=B3;formA=formB=B3.f;hue={a:S.color,b:S.color};holds.clear();palms.clear();lastAt.clear();bones.clear();calm();layers=8;level3=0;pace=.012;wakes=[];seen=false;
+    xrClear=xrMode==='immersive-ar'&&ses.environmentBlendMode!=='opaque'?1:0;yaw=null;zoom3=SIZE;own3=hand3=1.1/NEAR;big3=zoom3*.25*own3;goodT=0;wait3=20;morph=1;queued=false;later=null;goal=null;st={...BASE};phase=.02;turnNo=0;done.form=0;B3=fresh('form',newForm,formGap,5);A3=B3;formA=formB=B3.f;hue={a:S.color,b:S.color};holds.clear();palms.clear();lastAt.clear();bones.clear();calm();layers=8;level3=0;pace=.012;wakes=[];seen=false;
     ses.addEventListener('selectstart',e=>holds.set(e.inputSource,{t:performance.now(),far:0,d:[0,0,0]}));
     ses.addEventListener('selectend',e=>{const h=holds.get(e.inputSource);holds.delete(e.inputSource);if(h&&!h.drag)shuffle()});ses.addEventListener('squeeze',()=>playing?stop():start());
     ses.addEventListener('end',()=>{xr=null;holds.clear();if(!seen)say("XR couldn't see your hands. Allow hand tracking for this site in the browser, then press XR again.");xrUI();size();if(still&&!playing)draw(.016);wake()});
@@ -628,7 +651,7 @@ document.addEventListener('visibilitychange',awake);
 /* ---------- controls ---------- */
 let held=false,idleT;
 $('play').onclick=()=>playing?stop():start();
-$('mic').onclick=micOn;$('open').onclick=()=>$('file').click();$('file').onchange=e=>{add(e.target.files);e.target.value=''};
+$('mic').onclick=micOn;$('link').onclick=toggleLink;$('open').onclick=()=>$('file').click();$('file').onchange=e=>{add(e.target.files);e.target.value=''};
 $('prev').onclick=()=>skip(-1);$('next').onclick=()=>skip(1);
 $('seek').onpointerdown=()=>held=true;addEventListener('pointerup',()=>held=false);
 $('seek').onchange=e=>{if(el?.duration)el.currentTime=e.target.value/1000*el.duration};
@@ -662,11 +685,11 @@ const LOOKS={
 let A3,B3,hue,morphT=2.8;const FINGERS=[[1,2,3,4],[6,7,8,9],[11,12,13,14],[16,17,18,19],[21,22,23,24]];
 function hold3(b,src,dt){if(close3<.05)return; // tell the strands where the fingers are, and build an invisible hand that hides what is behind it
   const H=src.handedness==='left'?0:1,m=b.m;here3[H]=1;side3.set([m[176],m[177],m[178]],H*3);
-  FINGERS.forEach((J,f)=>J.forEach((i,n)=>fing3.set([m[i*16+12],m[i*16+13],m[i*16+14],Math.max(.0055,b.r[i]||.008)],(H*5+f)*16+n*4)));
-  const v=palms.get(src)?.v,sp=v?Math.hypot(...v):0;pace3[H]+=(sp-pace3[H])*Math.min(1,dt*10);calm3[H]=pace3[H]>.75?0:pace3[H]<.4?1:calm3[H]; // a flick shakes them off
+  FINGERS.forEach((J,f)=>J.forEach((i,n)=>fing3.set([m[i*16+12],m[i*16+13],m[i*16+14],Math.max(.0055,b.r[i]||.008)*hand3],(H*5+f)*16+n*4)));
+  const v=palms.get(src)?.v,sp=v?Math.hypot(...v)/hand3:0;pace3[H]+=(sp-pace3[H])*Math.min(1,dt*10);calm3[H]=pace3[H]>.75?0:pace3[H]<.4?1:calm3[H]; // a flick shakes them off
   const tri3=(a,ai,b,bi,c,ci)=>{if(sn>solid3.length-9)return;for(let k=0;k<3;k++){solid3[sn+k]=a[ai+k];solid3[sn+3+k]=b[bi+k];solid3[sn+6+k]=c[ci+k]}sn+=9};
   for(const[s,e]of CHAINS)for(let i=s;i<e;i++)for(let h=0;h<6;h++){const n=i*21+h*3;tri3(ringP,n,ringP,n+3,ringP,n+21);tri3(ringP,n+3,ringP,n+24,ringP,n+21);if(i===e-1&&h>0&&h<5)tri3(ringP,e*21,ringP,e*21+h*3,ringP,e*21+h*3+3)}
-  const pts=[0,5,6,11,16,21,20];for(const o of[-.009,.009]){const q=[];for(const i of pts)for(let k=0;k<3;k++)q.push(m[i*16+12+k]+m[180+k]*o);for(let i=1;i<pts.length-1;i++)tri3(q,0,q,i*3,q,i*3+3)}}
+  const pts=[0,5,6,11,16,21,20];for(const o of[-.009*hand3,.009*hand3]){const q=[];for(const i of pts)for(let k=0;k<3;k++)q.push(m[i*16+12+k]+m[180+k]*o);for(let i=1;i<pts.length-1;i++)tri3(q,0,q,i*3,q,i*3+3)}}
 const wantPal=()=>{if(!xr)return COLORS[CN[S.color]].map(rgb);const a=COLORS[CN[hue?hue.a:0]].map(rgb);if(hue&&hue.b!==hue.a)a[5]=rgb(COLORS[CN[hue.b]][3]);return a};
 let st={...BASE};const chips=()=>{},fill=chips,keep=chips;let look='';
 B3={f:formB,g:formB,h:0,t:0};A3=B3;hue={a:S.color,b:S.color};

@@ -17,7 +17,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** One question, answered on screen: can this device hear the music other apps are playing? */
+/** Shows whether the music can be heard, and whether Lantern Drift is following it. */
 public class MainActivity extends Activity {
     private static final int INK = Color.rgb(247, 236, 228);
     private static final int DIM = Color.rgb(196, 174, 176);
@@ -117,16 +117,23 @@ public class MainActivity extends Activity {
         boolean playing = audio.isMusicActive();
         if (denied) {
             set(answer, "Permission needed");
-            set(detail, "Android calls it recording audio. This app only looks at the shape of the sound and keeps nothing.");
+            set(detail, "Android calls it recording audio. This app only looks at the shape of the sound, keeps nothing, and passes it only to Lantern Drift on this device.");
         } else if (ListenService.error != null) {
             set(answer, "It didn't work");
             set(detail, ListenService.error);
         } else if (!ListenService.running) {
-            set(answer, "Can it hear your music?");
-            set(detail, "Play something in Spotify, then press Start listening.");
+            set(answer, "Ready when you are");
+            set(detail, "Play something in any music app, then press Start listening.");
+        } else if (ListenService.linkError != null) {
+            set(answer, "Not connected");
+            set(detail, ListenService.linkError);
+        } else if (ListenService.pages > 0) {
+            set(answer, "Lantern Drift is connected");
+            set(detail, ListenService.hearing ? "It's following the music. You can leave this running and go into XR."
+                    : "Start some music in another app.");
         } else if (ListenService.hearing) {
-            set(answer, "Yes, it can hear it");
-            set(detail, "The line below should move with the music. Now open Lantern Drift, use XR for a minute, and come back here.");
+            set(answer, "It can hear the music");
+            set(detail, "Now open Lantern Drift in Chrome on this device and press Device sound.");
         } else if (playing) {
             set(answer, "Music is playing, but it can't hear it");
             set(detail, "This device or that app isn't sharing its sound. Try another music app to tell which.");

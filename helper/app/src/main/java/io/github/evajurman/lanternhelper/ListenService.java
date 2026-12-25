@@ -13,9 +13,12 @@ import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.SystemClock;
 
+import java.io.IOException;
+
 /**
  * Watches the shape of whatever sound the device is playing.
- * Nothing is recorded, saved or sent anywhere: only the newest snapshot is kept, in memory.
+ * Nothing is recorded or saved, and nothing leaves the device: only the newest snapshot is kept, in memory,
+ * and {@link Link} hands it to Lantern Drift when that page is open here.
  */
 public class ListenService extends Service {
     static final String STOP = "stop";
@@ -26,6 +29,8 @@ public class ListenService extends Service {
     static volatile String error;
     static volatile byte[] wave;
     static volatile boolean hearing;
+    static volatile int pages;
+    static volatile String linkError;
 
     // How it went while the window was hidden, which is what XR does to it.
     static volatile boolean windowHidden;
@@ -35,6 +40,7 @@ public class ListenService extends Service {
     private HandlerThread thread;
     private Handler handler;
     private Visualizer visualizer;
+    private Link link;
     private long lastTick;
     private long lastHeard;
 
@@ -76,6 +82,12 @@ public class ListenService extends Service {
             wave = new byte[visualizer.getCaptureSize()];
             lastTick = SystemClock.elapsedRealtime();
             lastHeard = 0;
+            linkError = null;
+            try {
+                link = new Link();
+            } catch (IOException e) {
+                linkError = "It can hear the music, but can't talk to Lantern Drift: " + e.getMessage();
+            }
             running = true;
             handler.post(this::tick);
         } catch (RuntimeException e) {
@@ -94,6 +106,10 @@ public class ListenService extends Service {
                 for (byte b : next) peak = Math.max(peak, Math.abs((b & 0xff) - 128));
                 if (peak > 2) lastHeard = now;
                 wave = next;
+                if (link != null) {
+                    link.send(next);
+                    pages = link.count();
+                }
             }
         } catch (RuntimeException e) {
             error = "Lost the sound: " + e.getMessage();
@@ -129,12 +145,15 @@ public class ListenService extends Service {
     public void onDestroy() {
         running = false;
         hearing = false;
+        pages = 0;
         wave = null;
         if (thread != null) {
             handler.removeCallbacksAndMessages(null);
             handler.post(() -> {
                 if (visualizer != null) visualizer.release();
                 visualizer = null;
+                if (link != null) link.close();
+                link = null;
             });
             thread.quitSafely();
             thread = null;

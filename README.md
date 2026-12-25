@@ -22,20 +22,26 @@ The built-in tracks are original and generated live in the browser, with no audi
 
 On glasses or a headset with WebXR, open the page in its browser and press **XR**. XR has its own 3D scene: strands that knot, link and weave through each other and leave silky trails, wireframe versions of your hands, and the last second of sound running along the strands. See-through and passthrough devices show it in the room; closed headsets show it on black.
 
-- Stretch your arm out: a ghost hand reaches further than your own
+- Your hands work at whatever distance the sculpture is, drawn larger and further out to match
 - Closed or cupped hand: catches strands and drags them along
 - Open palm: slips through with a light stir, and lets go of anything you were holding (allow hand tracking when asked)
 - Quick pinch or trigger: something new
-- Pinch, hold and move: carry it around. Bring it close and it shrinks to fit your hand
-- Up close, hold still and a few strands wind around your fingers. Flick to shake them off
+- Pinch, hold and move: carry it around. It looks the same at any distance: bring it close and it shrinks to fit your hand
+- Hold still and a few strands wind around your fingers. Flick to shake them off
 - Two hands: resize it, up to room size
 - Controller grip: play or pause
 
 Forms, colors and styles drift through endless blends, each on its own clock, steering away from anything recent. **Cycle** sets the pace.
 
-## Lantern Helper (experiment)
+## Lantern Helper: follow any music app on Android
 
-`helper/` is a small Android app that checks whether a device can share the sound other apps are playing, so the visuals could follow any music app. GitHub builds it on every change and puts the result on the [Releases page](https://github.com/evajurman/lantern-drift/releases/tag/helper). It records nothing and sends nothing.
+Web pages can't hear other apps, so `helper/` is a small Android app that can. It passes the shape of whatever the device is playing to Lantern Drift, on that device only. It records nothing, and it answers only this site.
+
+1. Install `lantern-helper.apk` from the [Releases page](https://github.com/evajurman/lantern-drift/releases/tag/helper) (uninstall an older copy first).
+2. Start your music, open Lantern Helper and press **Start listening**.
+3. In Lantern Drift, on the same device, press **Device sound**, then **XR**.
+
+GitHub builds the app on every change to `helper/`.
 
 ## Run it locally
 
