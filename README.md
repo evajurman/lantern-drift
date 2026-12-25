@@ -25,10 +25,13 @@ On glasses or a headset with WebXR, open the page in its browser and press **XR*
 - Stretch your arm out: a ghost hand reaches further than your own
 - Closed or cupped hand: catches strands and drags them along
 - Open palm: slips through with a light stir, and lets go of anything you were holding (allow hand tracking when asked)
-- Quick pinch or trigger: next form
-- Pinch, hold and move: carry it around
+- Quick pinch or trigger: something new
+- Pinch, hold and move: carry it around. Bring it close and it shrinks to fit your hand
+- Up close, hold still and a few strands wind around your fingers. Flick to shake them off
 - Two hands: resize it, up to room size
 - Controller grip: play or pause
+
+Forms, colors and styles drift through endless blends, each on its own clock, steering away from anything recent. **Cycle** sets the pace.
 
 ## Run it locally
 
