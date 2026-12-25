@@ -170,20 +170,24 @@ function toggleLink(){if(linkWant){const on=!!link3;linkOff();if(on)stop();else 
   try{linkOpen(true)}catch{linkWant=false;ui();say("This browser won't connect to Lantern Helper.")}}
 let ref3=.05,env3=0,low3=0,lowTop=.02,snap3=0;const RAW=new Float32Array(NF);
 function hear3(u){ // a snapshot of 1024 samples around 128. Newer helpers put 8 bytes in front with the true loudness
-  const head=u.length>NF&&u[0]===2?8:0,flag=head?u[1]:0,now=performance.now(),dt=Math.min(.1,(now-linkAt)/1000);linkAt=now;
+  const head=u.length>NF&&u[0]===2?8:0;let flag=head?u[1]:0;const now=performance.now(),dt=Math.min(.1,(now-linkAt)/1000);linkAt=now;
+  const rmsMb=head?(u[4]<<24>>16)|u[5]:-9600;let ends=0,mids=0;for(let i=head;i<head+NF;i++){const v=u[i];if(v===0||v===255)ends++;else if(v===127||v===128)mids++}
+  if(head&&!(flag&16)&&mids>NF*.4&&rmsMb>-1500){for(let i=head;i<u.length;i++)u[i]^=128;flag=flag&~12|16} // helper 0.3 misread overdriven sound as another format: turn it back
+  else if(ends>NF*.12&&ends<NF)flag|=16;
+  const hot=!!(flag&16); // overdriven, like the XREAL Aura: the shape is squared off, but its slower curves survive and rounding brings them back
   let peak=0;for(let i=0;i<NF;i++){const v=i+head<u.length?(u[i+head]-128)/128:0;RAW[i]=v;peak=Math.max(peak,Math.abs(v))}
   if(flag&8||peak<.024)peak=0;
   let loud=peak;if(peak&&flag&2&&!(flag&1))loud=10**(((u[2]<<24>>16)|u[3])/2000); // normalized shape: the header knows how loud it really was
-  if(flag&4)loud=10**(((u[4]<<24>>16)|u[5])/2000)*2;
+  if(flag&4||hot&&head)loud=10**(((u[4]<<24>>16)|u[5])/2000)*2;
   // loudness is judged against the last minute or so, so soft passages stay soft; a gentle curve keeps them visible
   env3+=(loud-env3)*(1-Math.exp(-dt/(loud>env3?.03:.22)));ref3=Math.max(env3,ref3*Math.exp(-dt/40),.0015);
   const size=(env3/ref3)**.6*.85,gain=peak?size/peak:0,t=now/1000;let bend=0;
   if(flag&4)for(let i=0;i<NF;i++)RAW[i]=size*(.6*Math.sin(i*.021+t*1.9)+.4*Math.sin(i*.047-t*1.3)); // only static is coming through: draw calm waves at its loudness
   else{ // round off the fine grain, which only reads as jitter
-    for(let k=0;k<2;k++){let sum=0;const w=7;for(let i=0;i<NF+w;i++){sum+=i<NF?FI[i]=RAW[i]:0;if(i>=w)sum-=FI[i-w];if(i>=(w>>1)&&i-(w>>1)<NF)RAW[i-(w>>1)]=sum/w}}
+    for(let k=0;k<(hot?3:2);k++){let sum=0;const w=hot?25:7;for(let i=0;i<NF+w;i++){sum+=i<NF?FI[i]=RAW[i]:0;if(i>=w)sum-=FI[i-w];if(i>=(w>>1)&&i-(w>>1)<NF)RAW[i-(w>>1)]=sum/w}}
     let top=0;for(let i=0;i<NF;i++)top=Math.max(top,Math.abs(RAW[i]));
     bend=peak?size/Math.max(top,peak*.3):0;for(let i=0;i<NF;i++)RAW[i]*=bend}
-  for(let i=0;i<NF;i++){const v=RAW[i];tl[i*2]=v;if(i)tl[i*2-1]=(tl[i*2-2]+v)/2;const h=i+head<u.length&&!(flag&4)?(u[i+head]-128)/128*gain:v;FR[i]=h*HANN[i];FI[i]=0}tl[NF*2-1]=tl[NF*2-2];
+  for(let i=0;i<NF;i++){const v=RAW[i];tl[i*2]=v;if(i)tl[i*2-1]=(tl[i*2-2]+v)/2;const h=i+head<u.length&&!(flag&4)&&!hot?(u[i+head]-128)/128*gain:v;FR[i]=h*HANN[i];FI[i]=0}tl[NF*2-1]=tl[NF*2-2];
   for(let i=1,j=0;i<NF;i++){let b=NF>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){const t=FR[i];FR[i]=FR[j];FR[j]=t}}
   for(let len=2;len<=NF;len<<=1){const a=-6.283185/len,cr=Math.cos(a),ci=Math.sin(a);for(let i=0;i<NF;i+=len){let wr=1,wi=0;for(let k=0,h=len>>1;k<h;k++){const p=i+k,q=p+h,xr=FR[q]*wr-FI[q]*wi,xi=FR[q]*wi+FI[q]*wr;FR[q]=FR[p]-xr;FI[q]=FI[p]-xi;FR[p]+=xr;FI[p]+=xi;const t=wr*cr-wi*ci;wi=wr*ci+wi*cr;wr=t}}}
   let low=0;for(let k=1;k<5;k++)low+=Math.hypot(FR[k],FI[k])/NF; // a beat is bass arriving suddenly: a kick jumps past its own recent average, a swell drags the average up with it
@@ -220,15 +224,26 @@ const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(
 /* ---------- analysis ---------- */
 const N=512,L=new Float32Array(N),R=new Float32Array(N),SP=new Float32Array(64),tl=new Float32Array(2048),tr=new Float32Array(2048),fd=new Uint8Array(1024);
 let gate=1,hush3=1,agc=.3,bass=0,avg=0,hit=0,level=0;
+// Android hands over separate snapshots, not a stream. Line each one up with what is on screen, then glide to it.
+const GL=new Float32Array(N),GR=new Float32Array(N);let glideAt=0,tall3=0,b3=0,glideK=0;
+function align3(){ // of all the places the wave starts a cycle, pick the one most like the current picture
+  let best=0,score=-1e9;for(let z=0;z<900;z++){if(!(tl[z]<=0&&tl[z+1]>0))continue;let c=0;for(let i=0;i<N;i+=8)c+=tl[z+i*2]*GL[i];if(c>score){score=c;best=z}}return best}
+function glide3(peak){
+  const now=performance.now(),dt=Math.min(.1,(now-glideAt)/1000);glideAt=now;const a=1-Math.exp(-dt/.085);glideK=1-Math.exp(-dt/.12);
+  tall3+=(peak-tall3)*(1-Math.exp(-dt/(peak>tall3?.06:.28)));let top=0;
+  for(let i=0;i<N;i++){GL[i]+=(L[i]-GL[i])*a;GR[i]+=(R[i]-GR[i])*a;top=Math.max(top,Math.abs(GL[i]),Math.abs(GR[i]))}
+  const g=tall3/Math.max(top,tall3*.3,1e-3);for(let i=0;i<N;i++){L[i]=GL[i]*g;R[i]=GR[i]*g}
+  return dt}
 function listen(t){
   let peak=0,b=0;
   if(playing&&(linkWant||anL)){
     if(linkWant){if(performance.now()-linkAt>400){tl.fill(0);fd.fill(0)}tr.set(tl.subarray(110))}else{anL.getFloatTimeDomainData(tl);if(mic)tr.set(tl.subarray(110));else anR.getFloatTimeDomainData(tr)} // a mic is mono, so the second trace is the first, slightly later
     if(!linkWant)anL.getByteFrequencyData(fd);
-    let z=0;while(z<900&&!(tl[z]<=0&&tl[z+1]>0))z++;if(z===900)z=0; // steady the trace
+    let z=0;while(z<900&&!(tl[z]<=0&&tl[z+1]>0))z++;if(z===900)z=0;if(linkWant)z=align3(); // steady the trace
     for(let i=0;i<N;i++){L[i]=tl[z+i*2];R[i]=tr[z+i*2];peak=Math.max(peak,Math.abs(L[i]),Math.abs(R[i]))}
-    for(let i=0;i<64;i++){const a=Math.floor(1.5*1.1**i),k=Math.min(1000,Math.max(a,i+1));SP[i]+=((fd[k]/255)**1.6-SP[i])*.4}
+    for(let i=0;i<64;i++){const a=Math.floor(1.5*1.1**i),k=Math.min(1000,Math.max(a,i+1));SP[i]+=((fd[k]/255)**1.6-SP[i])*(linkWant?glideK:.4)}
     for(let i=1;i<7;i++)b+=fd[i]/255/6;
+    if(linkWant){const dt=glide3(peak);peak=tall3;b3+=(b-b3)*(1-Math.exp(-dt/(b>b3?.05:.22)));b=b3}
   }else{ // idle: a quiet made-up signal so the picture is alive before any sound
     const e=.55+.3*Math.sin(t*.9);
     for(let i=0;i<N;i++){const x=i/N*6.2832;L[i]=e*(.5*Math.sin(x*3+t*2.1)+.3*Math.sin(x*7-t*3.3)+.12*Math.sin(x*19+t*5));R[i]=e*(.5*Math.sin(x*2+t*1.7+1)+.3*Math.sin(x*5+t*2.6)+.12*Math.sin(x*17-t*4))}

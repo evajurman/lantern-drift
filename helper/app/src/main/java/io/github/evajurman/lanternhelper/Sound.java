@@ -15,6 +15,9 @@ final class Sound {
     boolean rough;
     boolean signed;
     boolean silent = true;
+    boolean clipped; // overdriven: most samples pinned at the very top or bottom, as on the XREAL Aura
+    float pinned;    // how much of this snapshot is pinned
+    private float usuallyPinned;
     private int votes;
     private float steady;
 
@@ -23,12 +26,25 @@ final class Sound {
         int n = raw.length;
         long documented = 0;
         long other = 0;
+        int top = 0;
+        int bottom = 0;
         for (byte v : raw) {
             documented += Math.abs((v & 0xff) - 128);
             other += Math.abs(v);
+            if (v == -1) top++;
+            if (v == 0) bottom++;
         }
+        boolean flat = top == n || bottom == n || top == 0 && bottom == 0 && documented < 2L * n;
+        pinned = flat ? 0 : (float) (top + bottom) / n;
+        if (!flat) usuallyPinned += (pinned - usuallyPinned) * 0.1f;
+        clipped = usuallyPinned > 0.12f;
         silent = documented < 2L * n || (signed && other < 2L * n);
-        if (!silent) votes = Math.max(0, Math.min(40, votes + (other * 10 < documented * 7 ? 1 : -1)));
+        // Pinned samples (0 and 255) also look like a wave centered on 0, so they must not get a vote.
+        if (clipped || pinned > 0.12f) {
+            votes = 0;
+            signed = false;
+            silent = flat;
+        } else if (!silent) votes = Math.max(0, Math.min(40, votes + (other * 10 < documented * 7 ? 1 : -1)));
         if (votes > 25) signed = true;
         if (votes < 15) signed = false;
         byte[] next = new byte[n];
@@ -64,7 +80,7 @@ final class Sound {
     byte[] packet(int peakMb, int rmsMb, boolean asPlayed) {
         byte[] out = new byte[HEADER + wave.length];
         out[0] = 2;
-        out[1] = (byte) ((asPlayed ? 1 : 0) | (peakMb > NO_LEVEL ? 2 : 0) | (rough ? 4 : 0) | (silent ? 8 : 0));
+        out[1] = (byte) ((asPlayed ? 1 : 0) | (peakMb > NO_LEVEL ? 2 : 0) | (rough ? 4 : 0) | (silent ? 8 : 0) | (clipped ? 16 : 0));
         out[2] = (byte) (peakMb >> 8);
         out[3] = (byte) peakMb;
         out[4] = (byte) (rmsMb >> 8);

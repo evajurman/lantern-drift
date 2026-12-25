@@ -190,9 +190,9 @@ public class MainActivity extends Activity {
                 path.moveTo(0, mid);
                 path.lineTo(width, mid);
             } else {
-                float smooth = (w[0] & 0xff) - 128;
+                float smooth = 0;
                 for (int i = 0; i < w.length; i++) {
-                    smooth += ((w[i] & 0xff) - 128 - smooth) * 0.25f;
+                    smooth += ((w[i] & 0xff) - 128 - smooth) * (ListenService.clipped ? 0.06f : 0.25f);
                     float x = width * i / (w.length - 1);
                     float y = mid - smooth / 128f * mid * 0.8f;
                     if (i == 0) path.moveTo(x, y);
