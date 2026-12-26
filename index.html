@@ -47,7 +47,7 @@ h1{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(12px,env(s
 @media(max-height:480px){#mix{display:none}}
 </style>
 <div id="bar">
-<div class="row"><button id="play">Play</button><button id="prev" aria-label="Previous track">Prev</button><button id="next" aria-label="Next track">Next</button><span id="name">Lantern</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in track" disabled hidden><span id="time" hidden></span><label class="vol">Volume<input id="vol" type="range" min="0" max="100" value="70"></label><button id="link" aria-pressed="false" title="Follow whatever this device is playing, through the Lantern Helper app">Device sound</button><button id="mic" aria-pressed="false" title="React to sound in the room">Mic</button><button id="open">Open music</button><input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.html,text/html,application/octet-stream" multiple hidden></div>
+<div class="row"><button id="play">Play</button><button id="prev" aria-label="Previous track">Prev</button><button id="next" aria-label="Next track">Next</button><span id="name">Lantern</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in track" disabled hidden><span id="time" hidden></span><label class="vol">Volume<input id="vol" type="range" min="0" max="100" value="70"></label><button id="link" aria-pressed="false" title="Follow whatever this device is playing, through the Lantern Helper app">Device sound</button><button id="cast" aria-pressed="false" title="Trial: pick an app, tab or screen in the browser's own sharing window and follow its sound">Share sound</button><button id="mic" aria-pressed="false" title="React to sound in the room">Mic</button><button id="open">Open music</button><input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.html,text/html,application/octet-stream" multiple hidden></div>
 <div class="row" id="mix"><label id="cyc">Cycle<input id="cycle" type="range" min="0" max="100" value="50" title="How often the look changes. Far left is off"><output id="every" for="cycle"></output></label><button id="shuf" title="Change the look now (N)">Next look</button><button id="full" title="Full screen (F)">Full screen</button><button id="tape" hidden title="Save the last few seconds that Lantern Helper sent, to help tune the picture">Save sound sample</button><button id="fresh" hidden title="Reload to get the newest version">Update ready</button><button id="xr" aria-pressed="false" title="Open in XR glasses or a headset (X)">XR</button></div>
 </div></div>
 <script>{
@@ -206,12 +206,36 @@ function hear3(u){if(trial){tape.push([performance.now(),u.slice()]);if(tape.len
   lowTop=Math.max(low,lowTop*Math.exp(-dt/12),.004);snap3=Math.max(snap3*Math.exp(-dt/.05),(low-low3)/lowTop);low3+=(low-low3)*(1-Math.exp(-dt/.09));
   for(let i=0;i<1024;i++){const k=i>>1,db=20*Math.log10(Math.hypot(FR[k],FI[k])/NF+1e-7),v=Math.min(255,Math.max(0,(db+100)/70*255));FD[i]+=(v-FD[i])*(1-Math.exp(-dt/(v>FD[i]?.02:.07)));fd[i]=FD[i]}} // same scale as the browser's own analyser
 const say=t=>{$('msg').textContent=t};
-function ui(){awake();$('play').textContent=playing?'Pause':'Play';$('seek').disabled=cur<0;$('seek').hidden=$('time').hidden=cur<0||!!mic||linkWant;$('link').setAttribute('aria-pressed',linkWant);$('link').textContent=link3?'Device sound is on':linkWant?'Connecting':'Device sound';$('mic').setAttribute('aria-pressed',!!mic);$('mic').textContent=mic?'Mic is on':'Mic';$('name').textContent=mic?'Listening to the room':linkWant?'Following this device':cur<0?TUNES[tune].name:list[cur].name.replace(/\.[^.]+$/,'')}
+function ui(){awake();$('play').textContent=playing?'Pause':'Play';$('seek').disabled=cur<0;$('seek').hidden=$('time').hidden=cur<0||!!mic||!!cast||linkWant;$('cast').setAttribute('aria-pressed',!!cast);$('cast').textContent=cast?'Sharing sound':'Share sound';$('link').setAttribute('aria-pressed',linkWant);$('link').textContent=link3?'Device sound is on':linkWant?'Connecting':'Device sound';$('mic').setAttribute('aria-pressed',!!mic);$('mic').textContent=mic?'Mic is on':'Mic';$('name').textContent=mic?'Listening to the room':cast?'Following shared sound':linkWant?'Following this device':cur<0?TUNES[tune].name:list[cur].name.replace(/\.[^.]+$/,'')}
 async function start(){
-  micOff();linkOff();try{initAudio();await ac.resume();
+  micOff();castOff();linkOff();try{initAudio();await ac.resume();
     if(cur>=0)await el.play();else{clearInterval(timer);if(!song)newSong();nextT=Math.max(nextT,ac.currentTime+.06);timer=setInterval(()=>beat(),40);beat()}
     playing=true;say('');wake()}catch(e){if(e.name!=='AbortError')say("Couldn't start the sound. Press play again, or try another file.")}
   ui()}
+/* trial: the browser's own sharing window, which needs no helper app. Only the sound is used; the picture is asked for as small as possible, because browsers won't share sound alone */
+let cast=null,castIn,castUp,castPeak=0,castRms=0;
+function castOff(){if(!cast)return;const m=cast;cast=null;castIn?.disconnect();castUp?.disconnect();castIn=castUp=null;m.getTracks().forEach(t=>t.stop())}
+async function castOn(){
+  if(cast){stop();return}
+  const md=navigator.mediaDevices;if(!md?.getDisplayMedia){say("This browser doesn't let web pages share sound. Use Device sound with Lantern Helper instead.");return}
+  const sound={echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false};
+  let m;try{
+    try{m=await md.getDisplayMedia({video:{width:{max:320},height:{max:320},frameRate:{max:2}},audio:sound,systemAudio:'include',windowAudio:'system',selfBrowserSurface:'exclude'})}
+    catch(e){if(!(e instanceof TypeError||e.name==='OverconstrainedError'))throw e;m=await md.getDisplayMedia({video:true,audio:true})}
+  }catch(e){say(e.name==='NotAllowedError'?`Sharing was cancelled or isn't allowed here (${e.message||e.name}).`:`Sharing didn't start (${e.name}: ${e.message}).`);return}
+  const a=m.getAudioTracks()[0],v=m.getVideoTracks()[0],kind=v?.getSettings?.().displaySurface||'unknown';
+  if(!a){m.getTracks().forEach(t=>t.stop());say(`Sharing worked, but the browser gave only the picture and no sound (shared: ${kind}). If there was a sound switch in the sharing window, turn it on and try again.`);return}
+  try{if(playing)stop();initAudio();await ac.resume();cast=m;castPeak=0;castRms=0;
+    castIn=ac.createMediaStreamSource(new MediaStream([a]));castUp=ac.createGain();castIn.connect(castUp);castUp.connect(split); // for the picture only: never sent to the speakers or saved
+    m.getTracks().forEach(t=>t.onended=()=>{if(cast===m){stop();say('Sharing ended.')}});
+    playing=true;say('Sharing started. Listening for sound.');wake();
+    setTimeout(()=>{if(cast!==m)return;awake();const q=a.getSettings?.()||{},about=`shared: ${kind}, ${q.sampleRate||'?'} Hz, ${q.channelCount||'?'} channels${a.muted?', muted':''}`;
+      say(castPeak>.0005?`Share sound works (${about}).`:`Sharing works, but it is silent (${about}). Is music playing? Some apps keep their sound private.`)},6000)
+  }catch(e){castOff();say(`Couldn't use the shared sound (${e.name}: ${e.message}).`)}
+  ui()}
+function level3up(peak){ // bring any app to the usual loudness of the built-in songs, slowly enough that loud and soft stay different
+  const g=castUp.gain,raw=peak/g.value;castPeak=Math.max(castPeak,raw);let e=0;for(let i=0;i<2048;i++)e+=tl[i]*tl[i];e=Math.sqrt(e/2048)/g.value;
+  if(e>.0006)castRms=castRms?castRms+(e-castRms)*(e>castRms?.007:.001):e;if(castRms)g.value=Math.min(16,.072/castRms)}
 function micOff(){if(!mic)return;const m=mic;mic=null;micIn.disconnect();micUp.disconnect();m.getTracks().forEach(t=>t.stop())}
 async function micOn(){
   if(mic){stop();return}
@@ -223,11 +247,11 @@ async function micOn(){
     playing=true;say('');wake()
   }catch(e){say(e.name==='NotFoundError'?'No microphone found on this device.':e.name==='NotAllowedError'?"Microphone is blocked. Allow it for this site in your browser or app settings, then press Mic again.":"Couldn't start the microphone. Another app may be using it.")}
   $('mic').disabled=false;ui()}
-function stop(){playing=false;micOff();linkOff();clearInterval(timer);el?.pause();ac?.suspend();ui()}
+function stop(){playing=false;micOff();castOff();linkOff();clearInterval(timer);el?.pause();ac?.suspend();ui()}
 function skip(d){ // the built-in tracks come first, then any files you opened
   const n=TUNES.length,all=n+list.length,at=((cur<0?tune:n+cur)+d+all)%all;
   if(at>=n){track(at-n);return}
-  el?.pause();cur=-1;tune=at;if(ac)hush();save();if(playing||mic||linkWant)start();else ui()}
+  el?.pause();cur=-1;tune=at;if(ac)hush();save();if(playing||mic||cast||linkWant)start();else ui()}
 function track(i){if(!list.length)return;clearInterval(timer);if(ac)hush();cur=(i+list.length)%list.length;if(url)URL.revokeObjectURL(url);el.src=url=URL.createObjectURL(list[cur]);start()}
 function add(files){const page=[...files].find(f=>f.type==='text/html'||/\.html?(\.txt)?$/i.test(f.name));if(page)return tryOut(page);const a=[...files].filter(f=>/^audio|^video/.test(f.type)||/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name));
   if(!a.length){say('No audio files there. MP3, M4A, WAV, OGG and FLAC work in most browsers.');return}initAudio();const at=list.length;list.push(...a);track(at)}
@@ -278,6 +302,7 @@ function listen(t){
     for(let i=0;i<64;i++)SP[i]=Math.max(0,.4+.35*Math.sin(i*.4+t*1.3)*Math.sin(i*.13-t*.7));
     peak=.8;b=.35+.15*Math.sin(t*2);
   }
+  if(cast&&castUp&&playing)level3up(peak);
   if(mic&&playing){
     const g=micUp.gain,raw=peak/g.value,want=Math.min(16,Math.max(1,g.value*.3/Math.max(peak,1e-4)));g.value+=(want-g.value)*(want<g.value?.1:.008); // turn faint music up slowly, loud sound down fast
     if(raw>1e-6)hush3=raw<hush3?hush3+(raw-hush3)*.2:hush3*1.0008; // the room's own steady noise: follows quiet moments, creeps up otherwise
@@ -562,7 +587,7 @@ let tick=0;
 function loop(now){
   raf=0;if(lost||xr)return;const real=(now-last)/1000;last=now;const dt=Math.min(.05,Math.max(.001,real));draw(dt);
   if(real<.5){slow+=(real-slow)*.04;if(slow>.03&&scale>.5&&now>4000){scale*=.8;slow=.016;size()}}
-  if(++tick%12===0&&cur>=0&&!mic&&!linkWant){$('time').textContent=fmt(el.currentTime)+' / '+fmt(el.duration);if(document.activeElement!==$('seek')||!held)$('seek').value=el.duration?el.currentTime/el.duration*1000:0}
+  if(++tick%12===0&&cur>=0&&!mic&&!cast&&!linkWant){$('time').textContent=fmt(el.currentTime)+' / '+fmt(el.duration);if(document.activeElement!==$('seek')||!held)$('seek').value=el.duration?el.currentTime/el.duration*1000:0}
   if(playing||!still)raf=requestAnimationFrame(loop)}
 function wake(){if(gl&&!raf&&!xr){last=performance.now();raf=requestAnimationFrame(loop)}}
 
@@ -650,7 +675,7 @@ function xrFrame(now,frame){ // a mistake in here would leave black glasses, so 
   try{scene3(now,frame);bad3=0}catch(e){console.error(e);why3=String(e&&e.message||e).slice(0,140);if(++bad3===20)xr.end().catch(()=>{})}}
 function scene3(now,frame){
   const dt=Math.min(.05,Math.max(.001,(now-xrLast)/1000));xrLast=now;
-  if(playing&&cur<0&&!mic&&!linkWant)beat(); // page timers can be slowed down while glasses are in use
+  if(playing&&cur<0&&!mic&&!cast&&!linkWant)beat(); // page timers can be slowed down while glasses are in use
   draw(dt);remember(dt);swell+=(pulse3-swell)*Math.min(1,dt*(pulse3>swell?22:7));
   if(morph<1&&(morph=Math.min(1,morph+dt/morphT))===1&&queued){queued=false;shuffle()}
   const pose=frame.getViewerPose(xrRef);if(!pose)return;
@@ -742,7 +767,7 @@ document.addEventListener('visibilitychange',awake);
 /* ---------- controls ---------- */
 let held=false,idleT;
 $('play').onclick=()=>playing?stop():start();
-$('mic').onclick=micOn;$('link').onclick=toggleLink;$('fresh').onclick=()=>location.reload();
+$('mic').onclick=micOn;$('cast').onclick=castOn;$('link').onclick=toggleLink;$('fresh').onclick=()=>location.reload();
 /* notice when a newer version has gone live */
 let build3=null;async function fresh3(){if(trial||xr||document.visibilityState!=='visible'||location.protocol!=='https:')return;
   try{const h=(await fetch('./',{method:'HEAD',cache:'no-store'})).headers,v=h.get('etag')||h.get('last-modified');if(!v)return;if(build3===null)build3=v;else if(v!==build3)$('fresh').hidden=false}catch{}}
