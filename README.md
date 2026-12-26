@@ -33,6 +33,18 @@ On glasses or a headset with WebXR, open the page in its browser and press **XR*
 
 Forms, colors and styles drift through endless blends, each on its own clock, steering away from anything recent. **Cycle** sets the pace.
 
+## Make music
+
+Press **Make music**, then **XR**. The figure starts empty and is built from what you draw.
+
+- Pinch the air and move: draws a line that loops. Higher is a higher note; slow is soft and sparse, fast is strong and quick
+- Pinch a line to hold it, then slide the other hand along it: tunes the whole line (as drawn, voice, strings, glass, crisp)
+- Flick a held line to throw it away. Let go gently and it springs back
+- Pinch the light in the middle and move: up is harder, down is gentler, sideways goes from alone to swarm
+- Pinch the air with both hands at once: move or resize everything
+
+On a flat screen, drag to draw, flick a line to throw it, drag the middle, and hold `Shift` on a line while sliding along it to tune it. There is room for seven lines; an eighth replaces the oldest.
+
 ## Lantern Helper: follow any music app on Android
 
 Web pages can't hear other apps, so `helper/` is a small Android app that can. It passes whatever the device is playing to Lantern Drift, on that device only. It saves nothing, and it answers only this site.
