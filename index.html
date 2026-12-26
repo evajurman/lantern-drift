@@ -154,13 +154,14 @@ const TUNES=[
     if(calm&&lay>=38&&s%2===0)hiss(t,.03+.05*(two/32),'highpass',5000,.05,s%4?.5:-.5)}}];
 /* ---------- make music: lines drawn in the air become the figure ----------
    Pinch the air and draw: height is pitch, and the way the hand moves is the rhythm. Let go and the line loops at its own length, as six real strands of the sculpture.
-   Pinch a line to hold it: slide the other hand along it to tune the whole line, or flick it away. Pinch the light in the middle: up is harder, sideways adds more.
+   Pinch a line to hold it: put it somewhere else (up and down shifts its notes), slide the other hand along it to tune the whole line, or flick it away. A quick pinch spotlights it.
+   The base is a line too. One appears under the first thing drawn, its notes can be moved, it can be thrown out, and any line tuned to `bass` takes its place. Pinch the light in the middle: up is harder, sideways adds more.
    Everything lands on a fine grid in one friendly set of notes, so nothing can come out wrong. */
 const JAM=TUNES.length,jamOn=()=>playing&&cur<0&&tune===JAM&&!mic&&!cast&&!linkWant,jamNow=()=>ac.currentTime;
 const strike3=new Float32Array(42),beads=new Float32Array(84),SLOTS=7,PTS=64,lineTex=new Float32Array(PTS*SLOTS*4),style3=new Float32Array(SLOTS*4);
 const J=(()=>{
 const TAU=Math.PI*2,clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),mix=(a,b,t)=>a+(b-a)*t,mod=(a,b)=>((a%b)+b)%b,blend=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t));
-const log={push(){}},cache={};let bus,wet,grit=null,voices=0,feel=.46,side=.5,U=15/92,L=[],gone=[],pens=new Map(),acts=new Map(),seq=0,core=0,sure={},words=0,clock=0,hotCore=0;
+const log={push(){}},cache={};let bus,wet,grit=null,voices=0,feel=.46,side=.5,U=15/92,L=[],gone=[],pens=new Map(),acts=new Map(),seq=0,core=0,sure={},words=0,clock=0,hotCore=0,solo=null,padEnd=0,root=38;
 const setFeel=(e,m=side)=>{feel=clamp(e);side=clamp(m);U=15/mix(54,156,feel)};
 /* plucked strings and felt piano are worked out ahead of time, away from the picture, so playing a new note never makes the glasses stutter */
 const SR=32000;
@@ -177,7 +178,7 @@ let ready=null;function prepare(){if(ready)return;ready=true;const want=[];for(l
 function open(){ // called with every new song: its own outputs, and an empty space
   prepare();bus=ac.createGain();bus.gain.value=.9;bus.connect(song);const room=ac.createConvolver();
   cache.room||=(()=>{const n=ac.sampleRate*3|0,ir=ac.createBuffer(2,n,ac.sampleRate);for(let ch=0;ch<2;ch++){const x=ir.getChannelData(ch);let lp=0;for(let i=0;i<n;i++){const t=i/n,k=.55*(1-t)**1.5+.04;lp+=((Math.random()*2-1)-lp)*k;x[i]=lp*Math.exp(-t*6.2)*Math.min(1,i/900)}}return ir})();
-  room.buffer=cache.room;wet=ac.createGain();wet.gain.value=.9;wet.connect(room);room.connect(bus);grit=null;L=[];gone=[];pens.clear();acts.clear();sure={};setFeel(.46,.5);strike3.fill(0)}
+  room.buffer=cache.room;wet=ac.createGain();wet.gain.value=.9;wet.connect(room);room.connect(bus);grit=null;L=[];gone=[];solo=null;padEnd=0;root=38;pens.clear();acts.clear();sure={};setFeel(.46,.5);strike3.fill(0)}
 function hit(buf,t,vel,{cut=1200,pan=0,send=.35,len=3.5,m=0,kind=''}={}){const s=ac.createBufferSource(),f=ac.createBiquadFilter(),a=ac.createGain(),p=ac.createStereoPanner(),w=ac.createGain();s.buffer=buf;f.type='lowpass';f.frequency.value=cut+5200*vel**1.6;p.pan.value=pan;w.gain.value=send;
   const v=.42*vel;a.gain.setValueAtTime(v,t);a.gain.setValueAtTime(v,t+len*.75);a.gain.linearRampToValueAtTime(0,t+len);s.connect(f);f.connect(a);a.connect(p);p.connect(bus);p.connect(w);w.connect(wet);s.start(t);s.stop(t+len+.02);log.push([t,m,vel,kind]);}
 const pluck=(m,t,v,o={})=>hit(made('s',m),t,v,{m,kind:'string',...o}),felt=(m,t,v,o={})=>hit(made('k',m),t,v,{m,kind:'keys',cut:900,...o});
@@ -198,81 +199,107 @@ function edge(m,t,v,len=.3,pan=0,open=1){ // the hard voice: two rough saws push
 const SCALE=[0,2,4,7,9],note=d=>50+12*Math.floor(d/5)+SCALE[mod(d,5)],CHORD=[[38,[54,57,62]],[47,[54,59,62]],[43,[55,59,62]],[45,[52,57,62]]];
 const soft=()=>clamp(1-(feel-.18)/.27),hard=()=>clamp((feel-.55)/.25),hash=(a,b)=>{const x=Math.sin(a*12.9898+b*78.233)*43758.5453;return x-Math.floor(x)};
 /* ---------- the instruments a line can be tuned to ---------- */
-const TUNE=['as drawn','voice','strings','glass','crisp'],GRID=[0,4,4,3,2],GAP=[0,3,2,2,1];
-function voice(l,o,t,v,d){if(++voices>8)return;const k=l.k,m=note(d),pan=((k%4)-1.5)*.32,a=soft(),h=hard(),b=1-a-h;v/=Math.sqrt(Math.max(1,L.length*.45));
+const TUNE=['as drawn','voice','strings','glass','crisp','bass'],GRID=[0,4,4,3,2,0],GAP=[0,3,2,2,1,0];
+const BASS=[33,35,38,40,42,43,45,47,50,52,54,55,57,59,62],TRIAD={2:[54,57,62],4:[55,59,64],6:[54,57,61],7:[55,59,62],9:[52,57,62],11:[54,59,62]},isBase=l=>l.tune>4.5,topOf=l=>isBase(l)?14:18; // the chords follow whatever the base is playing
+function voice(l,o,t,v,d){voices++;const k=l.k,m=note(d),pan=((k%4)-1.5)*.32,a=soft(),h=hard(),b=1-a-h;v/=Math.sqrt(Math.max(1,L.length*.45));
   if(a>.05){k%3===1?bow(m,t,v*a*1.05,Math.min(10,Math.max(3,o.len||4))*U,l.lastM,pan):felt(m+(k%3===2?12:0),t,v*a*(k%3===2?.85:1.4),{pan,send:.85,cut:560+860*v});l.lastM=m}
   if(b>.05)k%2?pluck(m,t,v*.85*b,{pan,send:.45,cut:3180}):felt(m,t,v*b,{pan,send:.45,cut:860+1100*v});
   if(h>.05){if(k%3===1)pluck(m+12,t,v*h*1.3,{pan,cut:7100,send:.25});else edge(m,t,v*h*1.5,Math.min(3,o.len||2)*U*.9,pan,k%3?1.6:1.1)}}
-function tuned(l,o,t,v,d){if(++voices>8)return;const m=note(d)+(d<5?12:0),h=hard(),pan=((l.k%4)-1.5)*.16,w=i=>Math.max(0,1-Math.abs(l.tune-i));if(w(0)>.05)voice(l,o,t,v*w(0),d);v=Math.max(v,.6);
+function bass(l,o,t,v,d){v*=clamp(.5+(o.len||4)/20,.5,1);const m=BASS[clamp(Math.round(d),0,14)],h=hard();low(m,t,.62*v*(1-.35*h),Math.max(.5,Math.min(1.9,(o.len||4)*U)));felt(m+12,t,.5*v,{pan:0,send:.35,cut:900+900*feel});if(h>.05)edge(m-(m>42?12:0),t,.42*h*v,Math.min(4,o.len||2)*U*.8,0,1.6)}
+function tuned(l,o,t,v,d,g=1){voices++;const m=note(d)+(d<5?12:0),h=hard(),pan=((l.k%4)-1.5)*.16,w=i=>Math.max(0,1-Math.abs(l.tune-i));if(w(0)>.05)voice(l,o,t,v*w(0),d);v=Math.max(v,.6*g);
   if(w(1)>.05){bow(m,t,1.75*v*w(1),Math.max(3,o.len||4)*U,l.lastM,pan,.05+.12*(1-h));bow(m+12,t+.03,.45*v*w(1),Math.max(2,(o.len||4)*.8)*U,null,-pan)}
   if(w(2)>.05){pluck(m,t,1.05*v*w(2),{pan,send:.5,cut:3200});pluck(m-12,t+.02,.6*v*w(2),{pan:-pan,send:.4,cut:1500})}
   if(w(3)>.05){bell(m,t,2.6*v*w(3),pan);felt(m,t,.8*v*w(3),{pan,send:.5,cut:2200})}
   if(w(4)>.05){pizz(m+12,t,1.25*v*w(4),pan);pluck(m,t,.85*v*w(4),{pan,send:.12,cut:6000})}
-  if(h>.05)edge(m,t,.5*v*h,Math.min(3,o.len||2)*U*.8,pan,1.4);l.lastM=m}
-function sound(l,o,t,v,d=o.d){if(l.tune>.05)return tuned(l,o,t,v,d);if(L.some(x=>x.tune>.05))v*=.55; // a tuned line stands forward, the rest step back
-  const hi=clamp(side*2-1),lo=clamp(1-side*2),D=x=>clamp(Math.round(x),0,18);if(lo&&l.id&&hash(o.r??o.s,l.id)<lo*.78)return; // alone: only a few notes are left. swarm: harmonies and echoes pile up
-  voice(l,o,t,v*(1-.3*hi)*(1+.25*lo),d);if(hi>.05)voice(l,o,t+.018,v*.55*hi,D(d+2));if(hi>.3)voice(l,o,t+U*1.5,v*.5*hi,D(d+4));if(hi>.55)voice(l,o,t+U*3,v*.4*hi,D(d+5));if(hi>.8){voice(l,o,t+.03,v*.4,D(d-3));voice(l,o,t+U*4.5,v*.3,D(d+7))}}
+  if(w(5)>.05)bass(l,o,t,v*w(5),d);if(h>.05&&w(5)<.5)edge(m,t,.5*v*h,Math.min(3,o.len||2)*U*.8,pan,1.4);l.lastM=m}
+function sound(l,o,t,v,d=o.d){d=clamp(d+(l.shift||0),0,topOf(l));let g=(l.size||1)**(isBase(l)?.7:1.3);if(solo&&L.includes(solo))g*=l===solo?1.15:.2; // a spotlit line stands alone, with the rest far behind it
+  v*=g;if(l.tune>.05)return tuned(l,o,t,v,d,g);if(L.some(x=>x.tune>.05&&!isBase(x))&&!solo)v*=.55; // a tuned line stands forward, the rest step back
+  const hi=clamp(side*2-1),more=()=>voices<8,D=x=>clamp(Math.round(x),0,18); // alone: just the notes as drawn, with thin chords. swarm: harmonies and echoes pile up
+  voice(l,o,t,v*(1-.3*hi),d);if(hi>.05&&more())voice(l,o,t+.018,v*.55*hi,D(d+2));if(hi>.3&&more())voice(l,o,t+U*1.5,v*.5*hi,D(d+4));if(hi>.55&&more())voice(l,o,t+U*3,v*.4*hi,D(d+5));if(hi>.8&&more()){voice(l,o,t+.03,v*.4,D(d-3));voice(l,o,t+U*4.5,v*.3,D(d+7))}}
 /* ---------- playing the lines ---------- */
 const fx=[],flash=(l,t)=>fx.push({t,l}),pos=()=>step-(nextT-jamNow())/U;
-// lines take turns, one at a time, to answer themselves: 1 harmony, 2 echo, 3 thinner, 4 upside down, 5 low harmony, 6 runs
-const phase=(l,n)=>{if(l.tune>.05)return 0;const k=Math.floor(n/64);if(L[k%L.length]!==l||n-l.from<64)return 0;return[1,4,2,6,5,3][(Math.floor(k/L.length)+l.id*2)%6]};
+// lines take turns, one at a time, to answer themselves: 1 harmony, 2 echo, 5 low harmony, 6 runs
+const phase=(l,n)=>{if(l.tune>.05)return 0;const k=Math.floor(n/64);if(L[k%L.length]!==l||n-l.from<64)return 0;return side<.3?0:[1,2,6,5][(Math.floor(k/L.length)+l.id)%4]};
 function tick(t,n){voices=0;
   for(const p of pens.values())if(p.on&&n>p.last&&(p.run>=.15||n-p.last>=16)){sing(p,n,t);p.run=Math.min(.1,Math.max(0,p.run-.15))}
   for(const l of L){if(n<l.from)continue;const len=l.dur,r=mod(n-l.st,len),ph=phase(l,n),v0=.88*mix(.72,1,clamp(1-(seq-l.id)/5));
     l.notes.forEach((o,i)=>{if(n<=o.at)return;const at=k=>mod(o.r+k,len)===r,v=o.v*v0;
-      if(at(0)){if(ph===3&&i%2&&o.r%8)return;const d=ph===4?clamp(2*l.mid-o.d,0,14):o.d;sound(l,o,t,v,d);flash(l,t);if(ph===1)sound(l,o,t+.02,v*.55,Math.min(16,d+2));if(ph===5&&d>3)sound(l,o,t+.02,v*.55,d-3)}
+      if(at(0)){const d=ph===4?clamp(2*l.mid-o.d,0,14):o.d;if(isBase(l))chord(l,o,t,n);sound(l,o,t,v,d);flash(l,t);if(ph===1&&voices<8)sound(l,o,t+.02,v*.55,Math.min(16,d+2));if(ph===5&&d>3&&voices<8)sound(l,o,t+.02,v*.55,d-3)}
       if(ph===2&&at(3))sound(l,o,t,v*.4,Math.min(17,o.d+5));
       if(ph===6&&o.len>=4&&at(o.len>>1)){const x=l.notes[(i+1)%l.notes.length];sound(l,{...o,len:2},t,v*.6,Math.round((o.d+x.d)/2)+(x.d===o.d?1:0))}})}
-  if(!L.length)return;const a=soft(),h=hard(),bar=Math.floor(n/16),q=n%16,[root,c]=CHORD[(bar+((bar>>3)%2)*2)%4],m=(.55+.12*Math.min(4,L.length))*mix(.45,1.3,side);
-  if(q===0){pad(c,t,U*16,m*(1-.55*h)*(1-.1*a),480+320*(.5+.5*Math.sin(bar*.4)));if(a<.7)low(root,t,.5*(1-a),1.6)}
-  if(h>.05){if(n%2===0&&q!==2)edge(root-(root>40?12:0)+(q===14?12:0),t,.4*h*(n%4?.75:1),U*1.7,0,1.6);if(n%4===0)kick(t,.85*h);if(q===4||q===12)brush(t,.34*h,1960,.19);if(n%2||feel<.8)brush(t,.07*h,7600,.05,.25)}
-  else if(a<.05&&q===8)low(root+(bar%2?7:0),t,.28,.9)}
+  if(!L.length)return;const h=hard(),q=n%16,quiet=solo?.3:1; // the base plays itself, as a line. What is left here is only the drums and drive that come with a hard mood
+  if(h>.05){if(n<padEnd&&n%2===0&&q!==2)edge(root-(root>40?12:0)+(q===14?12:0),t,.36*h*quiet*(n%4?.75:1),U*1.7,0,1.6);if(n%4===0)kick(t,.85*h*quiet);if(q===4||q===12)brush(t,.34*h*quiet,1960,.19);if(n%2||feel<.8)brush(t,.07*h*quiet,7600,.05,.25)}}
+function chord(l,o,t,n){if(n<padEnd)return;root=BASS[clamp(o.d+(l.shift||0),0,14)];let gap=l.dur;for(const x of l.notes){const g=mod(x.r-o.r,l.dur);if(g>=8&&g<gap)gap=g}gap=clamp(gap,8,32);padEnd=n+gap;
+  pad(TRIAD[mod(root,12)]||TRIAD[2],t,U*gap,(.55+.12*Math.min(4,L.length))*mix(.45,1.3,side)*(1-.5*hard())*(solo&&solo!==l?.25:1),480+320*(.5+.5*Math.sin(n*.025)))}
 /* ---------- making, tuning and losing a line. Lengths here are in the figure's own units; `per` is how many of those one real meter of hand movement covers ---------- */
-const TALL=1.5,deg=y=>Math.round(clamp((y/TALL+1)/2)*14),far=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
-const freeSlot=()=>{for(;;){for(let k=0;k<SLOTS;k++)if(![...L,...gone,...pens.values()].some(l=>l.k===k))return k;if(gone.length)gone.shift();else if(L.length)L.shift();else return 0}};
+const TALL=1.5,STEP=TALL/7,deg=y=>clamp(Math.round((y+TALL)/STEP),0,18),stepOf=l=>l.ys||STEP,baseOf=l=>l.y0??-TALL,degOn=(l,y)=>clamp(Math.round((y-baseOf(l))/stepOf(l)),0,topOf(l)),far=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const freeSlot=()=>{for(;;){for(let k=0;k<SLOTS;k++)if(![...L,...gone,...pens.values()].some(l=>l.k===k))return k;if(gone.length)gone.shift();else if(L.length)L.splice(Math.max(0,L.findIndex(l=>!isBase(l))),1);else return 0}};
 function sing(p,s,t){const o={s,d:deg(p.pts.at(-1).p[1]),v:clamp(.3+.95*p.v,.3,.95),at:step},i=p.notes.findIndex(n=>n.s===s);if(i>=0)p.notes[i]=o;else p.notes.push(o);p.last=s;sound(p,o,t,o.v);flash(p,t)} // slow is soft, fast is strong
 function extend(p,q,speed,per,dt){const b=p.pts.at(-1),d=far(q,b.p)/per;p.v+=(speed-p.v)*Math.min(1,dt*14);p.idle=(p.idle||0)+dt;if(d<.004)return;p.pts.push({t:pos(),p:q});p.moved+=d;p.run+=d/.3; // a note about every 4.5 cm
   if(!p.on&&p.moved>.012){p.on=true;sing(p,Math.round(pos()),jamNow()+.004);p.run=0}
   if(p.on&&step-p.notes[0].s>=62)return true}
 function close(p){pens.delete(p.key);if(!p.on||p.moved<.035)return;const end=pos();while(p.pts.length>4&&p.pts.at(-1).t>end-.05/U)p.pts.pop(); // opening the fingers bends the very end, so leave that off
-  p.notes.sort((a,b)=>a.s-b.s);p.st=p.notes[0].s;p.dur=clamp(Math.ceil((end-p.st)/4-.2)*4,8,64);p.notes=p.notes.filter(n=>n.s-p.st<p.dur);p.notes.forEach(n=>{n.r=n.s-p.st});
-  let c=0;p.pts.forEach((q,i)=>{if(i)c+=far(q.p,p.pts[i-1].p);q.c=c});p.len=c;p.from=step;p.id=++seq;p.tune=0;p.off=[0,0,0];p.mir=0;spread(p);p.mid=Math.round(p.notes.reduce((a,n)=>a+n.d,0)/p.notes.length);L.push(p);sure.drew=true}
+  p.notes.sort((a,b)=>a.s-b.s);p.st=p.notes[0].s;p.dur=clamp(Math.max(Math.ceil((end-p.st)/4-.2)*4,Math.ceil((p.last-p.st+1)/4)*4),8,64);p.notes=p.notes.filter(n=>n.s-p.st<p.dur);p.notes.forEach(n=>{n.r=n.s-p.st});
+  let c=0;p.pts.forEach((q,i)=>{if(i)c+=far(q.p,p.pts[i-1].p);q.c=c});p.len=c;p.from=step;p.id=++seq;p.tune=0;p.off=[0,0,0];p.mir=0;spread(p);p.mid=Math.round(p.notes.reduce((a,n)=>a+n.d,0)/p.notes.length);L.push(p);sure.drew=true;if(!sure.base&&!L.some(isBase)&&L.length<SLOTS)ground()}
+// the base that comes with the first line: four long notes, lying low, there to be changed
+function ground(){sure.base=true;const l={k:freeSlot(),pts:[],notes:[2,7,5,6].map((d,i)=>({r:i*16,d,v:.7,at:-1})),st:Math.floor(step/16)*16,dur:64,from:step,id:++seq,tune:5,fl:1,off:[0,0,0],mir:0,mid:7,ys:.1,y0:-1.38,auto:true,born:0};l.notes.forEach(n=>n.s=l.st+n.r);
+  for(let i=0;i<=63;i++){const u=i/63;l.pts.push({t:l.st+i,p:[-1.45+2.9*u,0,.35*Math.sin(u*3.14159)+.1]})}l.notes.forEach(n=>n.x=n.r+6);shapeBase(l);measure(l);spread(l);L.push(l)}
+function shapeBase(l){for(const q of l.pts){const x=clamp((q.t-l.st-6)/16,0,3),i=Math.min(2,Math.floor(x)),f=x-i,k=f*f*(3-2*f);q.p[1]=l.y0+l.ys*mix(l.notes[i].d,l.notes[i+1].d,k)}}
+function measure(l){let c=0;l.pts.forEach((q,i)=>{if(i)c+=far(q.p,l.pts[i-1].p);q.c=c});l.len=c}
+const beadAt=(l,n)=>{const t=l.st+(n.x??n.r);let b=l.pts[0],d=1e9;for(const q of l.pts){const e=Math.abs(q.t-t);if(e<d){d=e;b=q}}return b},shows=l=>l===solo||isBase(l);
+const noteNear=(p,rad)=>{let b=null;for(const l of L)if(shows(l))for(const n of l.notes){const q=beadAt(l,n).p.map((v,i)=>v+l.off[i]),d=far(q,p);if(d<rad&&(!b||d<b.d))b={l,n,p:q,d}}return b};
+// moving one note bends the line around it, and leaves its neighbors where they are
+function pull(a,dy){const l=a.l,ys=stepOf(l),d=clamp(a.d+Math.round(dy/ys),0,topOf(l)),lim=clamp(dy,(0-a.d-.4)*ys,(topOf(l)-a.d+.4)*ys);l.pts.forEach((q,i)=>q.p[1]=a.y[i]+a.w[i]*lim);if(d!==a.n.d){a.n.d=d;sound(l,{...a.n,len:4},jamNow()+.004,.7);l.fl=1}return d}
+function pinchNote(b,h,now){const l=b.l,at=beadAt(l,b.n).t,T=l.notes.map(n=>beadAt(l,n).t).sort((x,y)=>x-y),lo=T.filter(t=>t<at).at(-1)??l.pts[0].t-1,hi=T.find(t=>t>at)??l.pts.at(-1).t+1,first=!T.some(t=>t<at),last=!T.some(t=>t>at),ease=x=>x*x*(3-2*x);
+  sound(l,{...b.n,len:4},jamNow()+.004,.6);return{kind:'note',l,n:b.n,d:b.n.d,p:h.p,t:now,moved:0,y:l.pts.map(q=>q.p[1]),w:l.pts.map(q=>q.t<=at?(first?1:ease(clamp((q.t-lo)/(at-lo||1)))):(last?1:ease(clamp((hi-q.t)/(hi-at||1)))))}}
+// put a line down where it was carried: height moves all of its notes together
+function place(l){const s=l.shift||0;l.y0=baseOf(l)+l.off[1]-s*stepOf(l);for(const q of l.pts)q.p=q.p.map((v,i)=>v+l.off[i]);for(const n of l.notes)n.d+=s;l.mid+=s;l.off=[0,0,0];l.shift=0;sure.placed=true}
+const stretch=(a,k)=>{const l=a.l,z=clamp(a.size*k,.4,2.2),f=z/a.size;l.size=z;l.ys=a.ys*f;l.y0=a.c[1]+(a.y0-a.c[1])*f;l.pts.forEach((q,i)=>q.p=a.pts[i].map((v,n)=>a.c[n]+(v-a.c[n])*f));measure(l)};
+const spot=l=>{solo=solo===l?null:l;sure.solo=true};
 function spread(l){l.notes.sort((a,b)=>a.r-b.r);l.notes.forEach((n,i)=>n.len=Math.min(12,(l.notes[i+1]?.r??l.dur)-n.r))}
-function retune(l,v){const was=Math.round(l.tune),now=Math.round(v);l.tune=v;if(was===now)return false;l.notes=l.notes.filter(n=>!n.more);if(now)for(const q of l.pts){const g=GRID[now],s=Math.round(q.t/g)*g,r=s-l.st;if(r>=0&&r<l.dur&&!l.notes.some(n=>Math.abs(n.r-r)<GAP[now]))l.notes.push({s,r,d:deg(q.p[1]),v:.55,at:-1,more:1})}spread(l);return true}
-function toss(l,v){const s=Math.hypot(...v)||1,k=Math.max(1,7/s);l.vel=v.map(x=>x*k);l.life=1;L=L.filter(o=>o!==l);gone.push(l);sure.threw=true;l.notes.slice(0,5).map(o=>o.d).sort((a,b)=>b-a).forEach((d,i)=>pluck(note(d)+12,jamNow()+.01+i*.055,.3-.045*i,{pan:clamp(v[0]/12,-.8,.8),send:.9}))}
+function retune(l,v){const was=Math.round(l.tune),now=Math.round(v);l.tune=v;if(was===now)return false;l.notes=l.notes.filter(n=>!n.more);if(GRID[now])for(const q of l.pts){const g=GRID[now],s=Math.round(q.t/g)*g,r=s-l.st;if(r>=0&&r<l.dur&&!l.notes.some(n=>Math.abs(n.r-r)<GAP[now]))l.notes.push({s,r,d:degOn(l,q.p[1]),v:.55,at:-1,more:1})}spread(l);return true}
+function toss(l,v){if(solo===l)solo=null;l.shift=0;const s=Math.hypot(...v)||1,k=Math.max(1,7/s);l.vel=v.map(x=>x*k);l.life=1;L=L.filter(o=>o!==l);gone.push(l);sure.threw=true;l.notes.slice(0,5).map(o=>o.d).sort((a,b)=>b-a).forEach((d,i)=>pluck(note(d)+12,jamNow()+.01+i*.055,.3-.045*i,{pan:clamp(v[0]/12,-.8,.8),send:.9}))}
 function nearest(l,p){let d=1e9,c=0,at=null;const o=l.off;for(let i=1;i<l.pts.length;i++){const a=l.pts[i-1],b=l.pts[i],u=[b.p[0]-a.p[0],b.p[1]-a.p[1],b.p[2]-a.p[2]],w=[p[0]-o[0]-a.p[0],p[1]-o[1]-a.p[1],p[2]-o[2]-a.p[2]],k=clamp((u[0]*w[0]+u[1]*w[1]+u[2]*w[2])/(u[0]*u[0]+u[1]*u[1]+u[2]*u[2]||1)),e=Math.hypot(w[0]-u[0]*k,w[1]-u[1]*k,w[2]-u[2]*k);if(e<d){d=e;c=mix(a.c,b.c,k);at=[a.p[0]+u[0]*k+o[0],a.p[1]+u[1]*k+o[1],a.p[2]+u[2]*k+o[2]]}}return{d,c,at,l}}
 const closest=(p,r)=>{let b=null;for(const l of L){const q=nearest(l,p);if(q.d<r&&(!b||q.d<b.d))b=q}return b},along=(l,c)=>{let i=1;while(i<l.pts.length-1&&l.pts[i].c<c)i++;const a=l.pts[i-1],b=l.pts[i],k=clamp((c-a.c)/(b.c-a.c||1));return a.p.map((v,n)=>mix(v,b.p[n],k)+l.off[n])};
-const settle=f=>{const n=Math.round(f),e=f-n;return clamp(n+Math.sign(e)*Math.max(0,Math.abs(e)-.28)*2.27,0,4)}; // each sound has a resting place, with a blend in between
+const settle=f=>{const n=Math.round(f),e=f-n;return clamp(n+Math.sign(e)*Math.max(0,Math.abs(e)-.28)*2.27,0,5)}; // each sound has a resting place, with a blend in between
 const marks=[];let label=null;
 /* hands: [{key, p: where the pinch is, tip: the fingertip, v: speed vector, down, w: the same place in the room}] */
 const seen=new Map();
-function play(dt,hands,per){marks.length=0;label=null;let nearCore=false;const now=performance.now();
+function play(dt,hands,per){marks.length=0;label=null;if(solo&&!L.includes(solo))solo=null;let nearCore=false;const now=performance.now();
   for(const h of hands){let s=seen.get(h.key);if(!s)seen.set(h.key,s={p:h.p,trail:[],was:false});const q=1-Math.exp(-dt*24);s.p=s.p.map((v,i)=>v+(h.p[i]-v)*q);s.trail.push([now,...h.p]);while(s.trail.length>2&&now-s.trail[0][0]>200)s.trail.shift();h.s=s;s.at=now;
     let best=0,first=true;s.vel=[0,0,0];s.now=0;for(let i=s.trail.length-1;i>0;i--){const b=s.trail[i];let j=i-1;while(j>0&&b[0]-s.trail[j][0]<45)j--;const a=s.trail[j],d=(b[0]-a[0])/1000;if(d<.02)continue;const v=[(b[1]-a[1])/d,(b[2]-a[2])/d,(b[3]-a[3])/d],m=Math.hypot(...v);if(first){first=false;s.now=m/per}if(m>best){best=m;s.vel=v}}}
   // what each pinch does is settled the moment it starts: the middle, then a line, then empty air
   for(const h of hands){const s=h.s,a=acts.get(h.key);
-    if(h.down&&!s.was&&!a){const other=[...acts].find(([k])=>k!==h.key),o=other?.[1];s.p=h.p;const lit=s.lit&&now-s.lit.t<280&&(s.lit.core?Math.hypot(...h.p):nearest(s.lit.l,h.p).d)<.075*per?s.lit:null; // whatever was glowing as the fingers closed is what they get
+    if(h.down&&!s.was&&!a){const other=[...acts].find(([k])=>k!==h.key),o=other?.[1];s.p=h.p;const lit=s.lit&&now-s.lit.t<280&&(s.lit.core?Math.hypot(...h.p):s.lit.n?far(s.lit.p,h.p):nearest(s.lit.l,h.p).d)<(s.lit.n?.045:.075)*per?s.lit:null; // whatever was glowing as the fingers closed is what they get
       const held=o?.kind==='line'?nearest(o.l,h.tip||h.p):null;
-      if(held&&held.d<.075*per);// the other hand of a pair: it tunes, pinched or not
+      if(held&&held.d<.075*per){const f=hands.find(g=>g.key===other[0]),gap=f?far(f.p,h.p):0;if(held.d<.045*per&&gap>.05*per){const l=o.l,z=o.slides.get(h.key);if(z&&now-z.t<900)retune(l,z.was);l.off=[0,0,0];l.shift=0;acts.set(h.key,{kind:'stretch',l,first:other[0],gap,size:l.size||1,ys:stepOf(l),y0:baseOf(l),pts:l.pts.map(q=>q.p),c:f.p.map((v,i)=>(v+h.p[i])/2)});o.pulled=true;l.fl=1}}// the other hand of a pair: it tunes, pinched or not
       else if((lit?lit.core:Math.hypot(...h.p)<.045*per)&&o?.kind!=='core')acts.set(h.key,{kind:'core',p:h.p,f:feel,m:side});
-      else{const c=lit?.l&&L.includes(lit.l)?nearest(lit.l,h.p):closest(h.p,.028*per);
+      else{const b=o?null:lit?(lit.n&&L.includes(lit.l)&&lit.l.notes.includes(lit.n)?lit:null):noteNear(h.p,.02*per);if(b){acts.set(h.key,pinchNote(b,h,now));s.was=h.down;continue}
+        const c=lit?.l&&L.includes(lit.l)?nearest(lit.l,h.p):closest(h.p,.028*per);
         if(c&&!(o?.kind==='line'&&o.l===c.l)){acts.set(h.key,{kind:'line',l:c.l,c:c.c,p:h.p,moved:0,t:now,slides:new Map()});c.l.fl=.6;sound(c.l,{...c.l.notes[0],len:3},jamNow()+.004,.35)}
         else if(o?.kind==='draw'&&now-o.t<400&&o.pen.moved<.05){pens.delete(o.pen.key);o.kind='carry';acts.set(h.key,{kind:'carry'})} // both hands pinched at once: move or resize the whole thing
         else{const pen={key:h.key,k:freeSlot(),pts:[{t:pos(),p:h.p}],notes:[],moved:0,run:0,v:0,fl:0,tune:0,off:[0,0,0],last:-1};pens.set(h.key,pen);acts.set(h.key,{kind:'draw',pen,t:now})}}}
     s.was=h.down}
   for(const[key,a]of[...acts]){const h=hands.find(h=>h.key===key);if(!h){a.lost=(a.lost||0)+dt;if(a.lost>.35){if(a.kind==='draw')close(a.pen);acts.delete(key);const s=seen.get(key);if(s)s.was=true}continue}a.lost=0;const s=h.s;
-    if(a.kind==='draw'){const full=extend(a.pen,[...s.p],s.now||0,per,dt);if(!h.down||full){close(a.pen);acts.delete(key)}}
+    if(a.kind==='draw'){const full=extend(a.pen,[...s.p],s.now||0,per,dt);if(!h.down||full){if(!full&&a.pen.moved<.03&&now-a.t<400)solo=null;close(a.pen);acts.delete(key)}}
+    else if(a.kind==='stretch'){const f=hands.find(g=>g.key===a.first),l=a.l;if(!h.down||!f||!f.down||!L.includes(l)){acts.delete(key);acts.delete(a.first);l.off=[0,0,0];l.shift=0;sure.stretched=true;continue}stretch(a,far(f.p,h.p)/a.gap);l.hot=1;for(const p of[h.p,f.p])marks.push({p,r:.013,g:1.5});label={p:f.p.map((v,i)=>(v+h.p[i])/2),t:l.size>a.size*1.04?'louder':l.size<a.size*.96?'quieter':'pull'}}
+    else if(a.kind==='note'){if(!L.includes(a.l)){acts.delete(key);continue}if(now-a.t<140)a.p=h.p;const dy=h.p[1]-a.p[1];a.moved=Math.max(a.moved,Math.abs(dy)/per);const live=a.moved>.012,d=live?pull(a,dy):a.d,b=beadAt(a.l,a.n).p;marks.push({p:b,r:.016,g:1.8});label={p:b,t:'move the note'};a.l.hot=1;if(!h.down){acts.delete(key);const l=a.l;l.pts.forEach((q,i)=>q.p[1]=a.y[i]+a.w[i]*(d-a.d)*stepOf(l));a.n.d=d;measure(l);if(d!==a.d)sure.edited=true;else if(now-a.t<400)spot(l)}}
     else if(a.kind==='core'){nearCore=true;const y=(h.p[1]-a.p[1])/per/.22,x=(h.p[0]-a.p[0])/per/.22;if(Math.hypot(x,y)>.2)sure.core=true;setFeel(a.f+y,a.m+x);if(!h.down)acts.delete(key)}
     else if(a.kind==='carry'){if(!h.down)for(const[k,b]of[...acts])if(b.kind==='carry')acts.delete(k)}
-    else{const l=a.l;if(!L.includes(l)){acts.delete(key);continue}const d=sub(h.p,a.p);l.off=d;a.moved=Math.max(a.moved,Math.hypot(...d)/per);l.hot=1;
+    else{const l=a.l;if(!L.includes(l)){acts.delete(key);continue}if(a.pulled)continue;if(now-a.t<140)a.p=h.p;const d=sub(h.p,a.p);l.off=d;a.moved=Math.max(a.moved,Math.hypot(...d)/per);l.hot=1;{const D=l.notes.filter(n=>!n.more).map(n=>n.d),z=a.moved<.022||a.tuned?0:clamp(Math.round(d[1]/stepOf(l)),-Math.min(...D),Math.max(0,topOf(l)-Math.max(...D)));if(z!==(l.shift||0)){l.shift=z;l.fl=.7}}
       const reach=clamp(Math.max(a.c,l.len-a.c)*.94,.07*per,.3*per);let sliding=false;
       for(const g of hands){if(g===h||acts.has(g.key))continue;const q=nearest(l,g.tip||g.p),z=a.slides.get(g.key);if(q.d>(z?.07:.045)*per){a.slides.delete(g.key);continue}sliding=true;const at=Math.abs(q.c-a.c);
-        if(!z)a.slides.set(g.key,{c:q.c,on:false,said:0});else{if(Math.abs(q.c-z.c)>.018*per)z.on=true;if(z.on){a.tuned=sure.tuned=true;if(retune(l,settle(clamp(at/reach)*4))||now-z.said>130&&Math.abs(q.c-z.c)>.03*per){if(Math.abs(q.c-z.c)>.03*per)z.c=q.c;z.said=now;sound(l,{d:deg(q.at[1]-l.off[1]),s:0,len:3},jamNow()+.004,.55);l.fl=1}}}
+        if(!z)a.slides.set(g.key,{c:q.c,on:false,said:0,t:now,was:l.tune});else{if(Math.abs(q.c-z.c)>.025*per&&now-z.t>120)z.on=true;if(z.on){a.tuned=sure.tuned=true;if(retune(l,settle(clamp(at/reach)*5))||now-z.said>130&&Math.abs(q.c-z.c)>.03*per){if(Math.abs(q.c-z.c)>.03*per)z.c=q.c;z.said=now;sound(l,{d:degOn(l,q.at[1]-l.off[1]),s:0,len:3},jamNow()+.004,.55);l.fl=1}}}
         marks.push({p:q.at,r:.011,g:1.3});label={p:q.at,t:TUNE[Math.round(l.tune)]}}
       marks.push({p:along(l,a.c),r:.014,g:1.5});
-      if(sliding)for(const side of[-1,1])for(let i=1;i<5;i++){const c=a.c+side*reach*i/4;if(c>=0&&c<=l.len)marks.push({p:along(l,c),r:Math.round(l.tune)===i?.012:.006,g:Math.round(l.tune)===i?1.6:.8})}
-      if(!h.down){acts.delete(key);const v=Math.hypot(...s.vel)/per;if(!sliding&&a.moved>.045&&v>(a.tuned?1.1:.7)||a.moved>.33)toss(l,s.vel)}}} // a gentle release springs back
-  for(const h of hands)if(!acts.has(h.key)&&!h.down&&![...acts.values()].some(a=>a.kind==='line')){if(Math.hypot(...h.p)<.045*per){nearCore=true;h.s.lit={core:true,t:now}}else{const c=closest(h.p,.028*per);if(c){c.l.hot=1;h.s.lit={l:c.l,t:now};marks.push({p:c.at,r:.009,g:1})}}}
+      if(sliding)for(const side of[-1,1])for(let i=1;i<6;i++){const c=a.c+side*reach*i/5;if(c>=0&&c<=l.len)marks.push({p:along(l,c),r:Math.round(l.tune)===i?.012:.006,g:Math.round(l.tune)===i?1.6:.8})}
+      if(!h.down){acts.delete(key);const v=Math.hypot(...s.vel)/per;
+        if(!sliding&&a.moved>.045&&v>(a.tuned?1.1:.8))toss(l,s.vel);
+        else if(a.tuned){l.shift=0;if(isBase(l)){sure.base=true;for(const b of L.filter(b=>b.auto&&b!==l))toss(b,[0,-6,0])}} // tuning leaves a line where it was
+        else if(a.moved<.022){l.shift=0;if(now-a.t<400)spot(l)}
+        else place(l)}}} // carried somewhere and let go: it stays there
+  for(const h of hands)if(!acts.has(h.key)&&!h.down&&![...acts.values()].some(a=>a.kind==='line')){if(Math.hypot(...h.p)<.045*per){nearCore=true;h.s.lit={core:true,t:now}}else{const b=noteNear(h.p,.02*per);if(b){b.l.hot=1;h.s.lit={l:b.l,n:b.n,p:b.p,d:b.d,t:now};marks.push({p:b.p,r:.015,g:1.6});continue}const c=closest(h.p,.028*per);if(c){c.l.hot=1;h.s.lit={l:c.l,t:now};marks.push({p:c.at,r:.009,g:1})}}}
+  for(const l of L)if(shows(l)){const p=pos(),on=mod(p-l.st,l.dur);for(const n of l.notes){const q=beadAt(l,n).p.map((v,i)=>v+l.off[i]),e=mod(on-n.r,l.dur);marks.push({p:q,r:.0065+.006*Math.exp(-e*.6),g:.75+1.2*Math.exp(-e*.6),n:10})}}
   for(const[k,s]of seen)if(s.at!==now&&now-s.at>2000)seen.delete(k);
   hotCore+=((nearCore?1:0)-hotCore)*Math.min(1,dt*10)}
 /* ---------- each frame ---------- */
@@ -283,10 +310,10 @@ function frame(dt){clock+=dt*mix(.8,4.4,feel);const t=jamNow(),p=pos(),h=hard(),
   const holding=[...acts.values()].filter(a=>a.kind==='line').map(a=>a.l);for(const l of L)if(!holding.includes(l)){const e=Math.exp(-dt*9);l.off=l.off.map(v=>Math.abs(v)<.002?0:v*e)}
   style3.fill(0);beads.fill(0);
   for(const l of[...L,...gone,...pens.values()]){const pen=!l.id,k=l.k;l.fl*=Math.exp(-dt*3.6);l.hot=(l.hot||0)*Math.exp(-dt*9);if(l.pts.length<2)continue;
-    const ph=pen||l.life?0:phase(l,p);l.mir=(l.mir||0)+((ph===4?1:0)-(l.mir||0))*Math.min(1,dt*3);const my=((l.mid??7)/14*2-1)*TALL,o=l.off,P=l.pts;
+    const ph=pen||l.life?0:phase(l,p);l.mir=(l.mir||0)+((ph===4?1:0)-(l.mir||0))*Math.min(1,dt*3);const my=l.mid==null?0:baseOf(l)+l.mid*stepOf(l),o=l.off,P=l.pts;
     let c=0,tot=l.len;if(pen){P.forEach((q,i)=>{if(i)c+=far(q.p,P[i-1].p);q.c=c});tot=c}
     for(let i=0,j=1;i<PTS;i++){const w=tot*i/(PTS-1);while(j<P.length-1&&P[j].c<w)j++;const a=P[j-1],b=P[j],f=clamp((w-a.c)/(b.c-a.c||1)),n=(k*PTS+i)*4,y=mix(a.p[1],b.p[1],f);lineTex[n]=mix(a.p[0],b.p[0],f)+o[0];lineTex[n+1]=mix(y,2*my-y,l.mir)+o[1];lineTex[n+2]=mix(a.p[2],b.p[2],f)+o[2]}
-    const see=(l.life?clamp(l.life):1)*(holding.length&&!holding.includes(l)?.4:1);style3.set([l.tune||0,see,Math.max(l.fl,l.hot*.7),.062*(1+2.3*hi)*(1-.75*lo)],k*4);
+    const see=(l.life?clamp(l.life):isBase(l)?1.6:1)*(holding.length?(holding.includes(l)?1:.4):solo&&solo!==l?.28:1);style3.set([l.tune||0,see,Math.max(l.fl,l.hot*.7),.062*(isBase(l)?1.25:(1+2.3*hi)*(1-.75*lo))*(l.size||1)],k*4);
     if(!pen&&!l.life){const q=l.st+mod(p-l.st,l.dur),e=P.at(-1).t;if(q<=e&&q>=P[0].t){let i=1;while(i<P.length-1&&P[i].t<q)i++;const a=P[i-1],b=P[i],u=mix(a.c,b.c,clamp((q-a.t)/(b.t-a.t||1)))/tot;for(let n=0;n<6;n++){beads[(k*6+n)*2]=clamp(u-.004*n,.002,.998);beads[(k*6+n)*2+1]=n<2?1:.35}}}}
   for(let i=0;i<256;i++)key3[i]=strike3[Math.min(41,i*42/256|0)]}
 const corner=()=>blend(blend([.44,.36,1],[.59,1,.84],side),blend([1,.15,.23],[1,.67,.27],side),feel);
@@ -295,17 +322,17 @@ function wires(dt,room,x,y,z,per){ // room: figure place to room place
   const beat=L.length?Math.exp(-mod(pos(),feel<.35?8:4)*mix(.35,.9,feel)):.25+.1*Math.sin(clock),h=hard(),s=hand3,o=room([0,0,0]),R=.017*s*(1+.35*beat+.3*hotCore),g=.8+.8*beat+.7*hotCore;
   for(let k=0;k<3;k++){const a=clock*.35+k*2.1,c=Math.cos(a),n=Math.sin(a),X=x.map((v,i)=>v*c+z[i]*n),Y=y.map((v,i)=>v*Math.cos(k+a*.6)+(x[i]*-n+z[i]*c)*Math.sin(k+a*.6));let p=null;
     for(let i=0;i<=30;i++){const q=i/30*TAU,r=R*(1+h*.3*(i%2?1:-1)),w=o.map((v,j)=>v+(X[j]*Math.cos(q)+Y[j]*Math.sin(q))*r);if(p)line(...p,...w,g,1);p=w}}
-  for(const m of marks)circle(room(m.p),x,y,m.r*s,18,m.g,.3);
+  for(const m of marks)circle(room(m.p),x,y,m.r*s,m.n||18,m.g,.3);
   words+=(([...acts.values()].some(a=>a.kind==='core')?1:0)-words)*Math.min(1,dt*9);
   if(words>.03){const B=.055*s,at=(a,b)=>o.map((v,i)=>v+x[i]*a*B+y[i]*b*B);for(const[a,b,c,d]of[[-1,-1,1,-1],[1,-1,1,1],[1,1,-1,1],[-1,1,-1,-1],[-1,0,1,0],[0,-1,0,1]])line(...at(a,b),...at(c,d),.4*words);const c=at(side*2-1,feel*2-1);for(const r of[.004,.007,.01])circle(c,x,y,r*s,14,1.5*words,1)}}
-const HINT=['Pinch the air and draw a line','Pinch the light in the middle and move it','Hold a line, slide your other hand along it','Flick a line to throw it away'];
+const HINT=['Pinch the air and draw a line','The low line is the base. Move its rings','Quick pinch on a line to hear it on its own','Hold a line, slide your other hand along it','Pinch the light in the middle and move it','Pull a line with both hands: louder','Carry a line somewhere else, or flick it away'];
 let hint=null,hintA=0;
 function tags(dt,room,x,y,per){const s=hand3,out=[],o=room([0,0,0]),put=(t,p,h,a=1)=>out.push({t,p,h:h*s,a}),up=(p,k)=>p.map((v,i)=>v+y[i]*k*s),right=(p,k)=>p.map((v,i)=>v+x[i]*k*s);
   if(label)put(label.t,up(room(label.p),.032),.021);if(words>.05){const B=.055;put('harder',up(o,B+.016),.017,words);put('gentler',up(o,-B-.016),.017,words);put('alone',right(o,-B-.03),.017,words);put('swarm',right(o,B+.033),.017,words)}
-  const want=!L.length?0:!sure.core?1:!sure.tuned?2:!sure.threw?3:null;if(want!==hint){hintA-=dt*2.5;if(hintA<=0){hint=want;hintA=0}}else hintA=Math.min(1,hintA+dt*1.2);
-  if(hint!==null&&hintA>.02&&!label)put(HINT[hint],up(o,-.15),.0165,hintA*.85*(pens.size?.25:1));return out}
-const ALL=[...TUNE,'harder','gentler','alone','swarm',...HINT];
-return{open,tick,play,frame,wires,tags,corner,ALL,carrying:()=>[...acts.values()].some(a=>a.kind==='carry'),mood:()=>[hard(),clamp(side*2-1),Math.min(.7,Math.hypot(feel-.46,side-.5)*1.15)],get bpm(){return 15/U},log,get L(){return L},get pens(){return pens},get acts(){return acts},get gone(){return gone},setFeel,get feel(){return[feel,side]},retune}})();
+  const want=!L.length?0:!sure.edited&&L.some(l=>l.auto)?1:!sure.solo?2:!sure.tuned?3:!sure.core?4:!sure.stretched?5:!sure.threw&&!sure.placed?6:null;if(want!==hint){hintA-=dt*2.5;if(hintA<=0){hint=want;hintA=0}}else hintA=Math.min(1,hintA+dt*1.2);
+  if(hint!==null&&hintA>.02&&!label)put(HINT[hint],up(o,.168),.0165,hintA*.85*(pens.size?.25:1));return out}
+const ALL=[...TUNE,'louder','quieter','pull','move the note','harder','gentler','alone','swarm',...HINT];
+return{open,tick,play,frame,wires,tags,corner,ALL,carrying:()=>[...acts.values()].some(a=>a.kind==='carry'),mood:()=>[hard(),clamp(side*2-1),Math.min(.7,Math.hypot(feel-.46,side-.5)*1.15)],get bpm(){return 15/U},log,get L(){return L},get pens(){return pens},get acts(){return acts},get gone(){return gone},get solo(){return solo},marks,beadAt,isBase,setFeel,get feel(){return[feel,side]},retune}})();
 TUNES.push({name:'Your music',get bpm(){return J.bpm},gain:1,echo:[.75,.3,3200],play:(t,step)=>J.tick(t,step)});
 function beat(until=ac.currentTime+(xr&&jamOn()?.07:.15)){if(!song)return;const T=TUNES[tune],s16=60/T.bpm/4;while(nextT<until){T.play(nextT,step,s16);step++;nextT+=s16}}
 /* Lantern Helper (the Android app in helper/) sees the shape of whatever the device is playing and passes it over on this device only. */
@@ -561,6 +588,7 @@ vec3 drawn(float j,float u){int k=int(j*count),n=k/6;float i=float(k-n*6),x=clam
  if(w.y>0.)d+=vec3(cos(a),sin(a),sin(a+1.3))*(r*.3+r*1.1*s.z*sin(u*TAU*1.5)*sin(t*47.+i))*w.y; // strings: tight, and shivering when played
  if(w.z>0.){A=mod(i,2.)*3.14159+u*44.+t*1.5+floor(i*.5)*.22;d+=vec3(cos(A),sin(A),sin(A+1.3))*r*.8*w.z;} // glass: two threads twisting
  if(w.w>0.){float b=abs(sin(u*TAU*9.-t*.6));b*=b;b*=b;b*=b;d+=vec3(cos(a),sin(a),sin(a+1.3))*r*(.16+1.2*b)*w.w;} // crisp: thin, with a burr at every step
+ if(s.x>4.){A=a+u*1.6+t*.25;d+=vec3(cos(A),sin(A),sin(A+1.3))*r*(1.+.25*sin(u*7.-t*.6))*(s.x-4.);} // bass: broad, slow and heavy
  d+=vec3(sin(a*3.),cos(a*2.),sin(a))*mood3.x*.03*sin(u*170.+i*9.-t*9.)*end; // hard: jagged and shaking
  return p+d*(1.+.9*s.z);}
 vec3 path(float j,float u){
@@ -759,11 +787,12 @@ function draw(dt){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);p=P.show;gl.useProgram(p.p);gl.uniform3fv(p.u('c'),pal.flat());gl.uniform1f(p.u('t'),T%10);gl.uniform1f(p.u('lift'),hit);gl.uniform1f(p.u('soft'),soft);tri();
 }
 const FLAT=.6,mouse={x:0,y:0,down:false,on:false,pin:null};
-const flatHands=()=>{const p=[mouse.x,mouse.y,0],h=[];if(mouse.pin)h.push({key:'hold',p:mouse.pin,tip:mouse.pin,down:true});if(mouse.on)h.push({key:'mouse',p,tip:p,down:mouse.down&&!mouse.pin});return h};
+const flatHands=()=>{const p=[mouse.x,mouse.y,0],h=[];if(mouse.pin)h.push({key:'hold',p:mouse.pin,tip:mouse.pin,down:true});if(mouse.on)h.push({key:'mouse',p,tip:p,down:mouse.down});return h};
 function flatLines(amt){
   for(const l of[...J.L,...J.gone,...J.pens.values()]){if(l.pts.length<2)continue;const k=l.k,q=style3[k*4+1],f=l.fl,kind=Math.round(l.tune||0),R=style3[k*4+3]*FLAT*1.3,M=kind===3?2:3;
     for(let b=0;b<M;b++){for(let i=0;i<PTS;i++){const n=(k*PTS+i)*4,u=i/63,a=b*6.2832/M+u*(kind===3?40:kind===1?4:9)+T*(kind===2?9:1.2),w=R*(kind===2?.25+f:kind===4?.15+1.5*Math.sin(u*28.3)**8:.7+.5*f)*(b?1:.5);X[i]=lineTex[n]*FLAT+Math.cos(a)*w;Y[i]=lineTex[n+1]*FLAT+Math.sin(a)*w}
       const bead=beads[k*12]*63;ribbon(X,Y,PTS,.007+.006*f,amt*q*(.5+1.1*f),(k*.381)%1);if(!b&&beads[k*12+1]){const i=Math.min(62,bead|0),v=bead-i,x=X[i]*(1-v)+X[i+1]*v,y=Y[i]*(1-v)+Y[i+1]*v;for(let j=0;j<=20;j++){X[j]=x+Math.cos(j/20*6.2832)*.012;Y[j]=y+Math.sin(j/20*6.2832)*.012}ribbon(X,Y,21,.012,amt*2,.95,true)}}}
+  for(const m of J.marks){const x=m.p[0]*FLAT,y=m.p[1]*FLAT,q=m.r*1.7;for(let i=0;i<=16;i++){X[i]=x+Math.cos(i/16*6.2832)*q;Y[i]=y+Math.sin(i/16*6.2832)*q}ribbon(X,Y,17,.006,amt*m.g,.95,true)}
   const h=J.mood()[0],r=.05+.03*hit;for(let i=0;i<=60;i++){const a=i/60*6.2832,q=r*(1+h*.35*(i%2?1:-1)*(i%60?1:0));X[i]=Math.cos(a)*q;Y[i]=Math.sin(a)*q}ribbon(X,Y,61,.012,amt*.8,.9,true)}
 const other=(n,c)=>(c+1+Math.floor(Math.random()*(n-1)))%n;
 let bag=[];
@@ -1043,7 +1072,7 @@ async function tryOut(f){
     await (await caches.open('lantern-try')).put(new URL('./try',location.href),new Response(text,{headers:{'content-type':'text/html; charset=utf-8'}}));location.href='./try'}
   catch{say("Couldn't open the test version. Reload the page and try again.")}}
 fresh3();setInterval(fresh3,20000);document.addEventListener('visibilitychange',fresh3);$('open').onclick=()=>$('file').click();$('file').onchange=e=>{add(e.target.files);e.target.value=''};
-$('jam').onclick=()=>{if(jamOn()){stop();tune=0;ui();return}if(playing)stop();el?.pause();cur=-1;tune=JAM;if(ac)hush();start().then(()=>{if(jamOn())say(xrMode?'Press XR, then pinch the air and draw a line. It loops, and becomes part of the figure. You can also drag to draw here.':'Drag to draw a line, and it loops. Drag the middle for the mood, flick a line to throw it out, hold Shift on a line and slide along it to tune it.')})};
+$('jam').onclick=()=>{if(jamOn()){stop();tune=0;ui();return}if(playing)stop();el?.pause();cur=-1;tune=JAM;if(ac)hush();start().then(()=>{if(jamOn())say(xrMode?'Press XR, then pinch the air and draw a line. It loops, and becomes part of the figure. You can also drag to draw here.':'Drag to draw a line, and it loops. Click a line to hear it on its own, drag it to move it, flick it to throw it out. The low line is the base: drag its notes.')})};
 {const at=e=>{const q=cv.getBoundingClientRect();mouse.x=((e.clientX-q.left)/q.width*2-1)*q.width/q.height/FLAT;mouse.y=(1-(e.clientY-q.top)/q.height*2)/FLAT;mouse.on=true};
 cv.addEventListener('pointerdown',e=>{if(!jamOn()||e.button)return;at(e);mouse.down=true;cv.setPointerCapture(e.pointerId)});cv.addEventListener('pointermove',at);for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>mouse.down=false);
 addEventListener('keydown',e=>{if(e.key==='Shift'&&!e.repeat&&jamOn())mouse.pin=[mouse.x,mouse.y,0]});addEventListener('keyup',e=>{if(e.key==='Shift')mouse.pin=null});addEventListener('blur',()=>{mouse.pin=null;mouse.down=false})}
