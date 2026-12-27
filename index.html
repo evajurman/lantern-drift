@@ -155,8 +155,8 @@ const TUNES=[
 /* ---------- make music: lines drawn in the air become the figure ----------
    Pinch the air and draw: height is pitch, and the way the hand moves is the rhythm. Let go and the line loops at its own length, as six real strands of the sculpture.
    Pinch a line to hold it: put it somewhere else (up and down shifts its notes), slide the other hand along it to tune the whole line, or flick it away. A quick pinch spotlights it.
-   The base is a line too. One appears under the first thing drawn, its notes can be moved, it can be thrown out, and any line tuned to `bass` takes its place. Pinch the light in the middle: up is harder, sideways goes from near to dreamy.
-   Everything lands on a fine grid in one friendly set of notes, so nothing can come out wrong. */
+   The base is a line too. One appears under the first thing drawn, its notes can be moved, it can be thrown out, and any line tuned to `bass` takes its place. Pinch the light in the middle: up is harder, sideways goes from near to dreamy, and a quick pinch changes the scale.
+   Everything lands on a fine grid in a five-note scale, so nothing can come out wrong. */
 const JAM=TUNES.length,jamOn=()=>playing&&cur<0&&tune===JAM&&!mic&&!cast&&!linkWant,jamNow=()=>ac.currentTime;
 const strike3=new Float32Array(42),beads=new Float32Array(84),SLOTS=7,PTS=64,lineTex=new Float32Array(PTS*SLOTS*4),style3=new Float32Array(SLOTS*4);
 const J=(()=>{
@@ -172,7 +172,7 @@ function fillKeys(y,sr,f){const T=3.4*(220/f)**.35;for(let n=1;n<=9;n++){const f
 function finish(x){let p=1e-6;for(const v of x)p=Math.max(p,Math.abs(v));for(let i=0;i<x.length;i++)x[i]*=.9/p;for(let i=0;i<2000;i++)x[x.length-1-i]*=i/2000;return x}
 const hold=(key,x)=>{const b=ac.createBuffer(1,x.length,SR);b.copyToChannel(x,0);return cache[key]=b};
 const made=(kind,m)=>cache[kind+m]||(()=>{const x=new Float32Array(SR*3.6|0);(kind==='s'?fillString:fillKeys)(x,SR,hz(m));return hold(kind+m,finish(x))})();
-let ready=null;function prepare(){if(ready)return;ready=true;const want=[];for(let d=0;d<19;d++)for(const o of[0,12,-12]){const m=note(d)+o;if(m>37&&m<99)for(const k of'sk')if(!want.some(w=>w[0]===k&&w[1]===m))want.push([k,m])}
+let ready=null;function prepare(){if(ready)return;ready=true;const want=[],add=m=>{if(m>37&&m<99)for(const k of'sk')if(!want.some(w=>w[0]===k&&w[1]===m))want.push([k,m])};for(const c of SCALES){for(let d=0;d<19;d++)for(const o of[0,12,-12])add(noteIn(c,d)+o);for(const m of c.bass)add(m+12)}
   try{const src=`${fillString};${fillKeys};${finish};onmessage=e=>{for(const[k,m]of e.data){const x=new Float32Array(${SR*3.6|0});(k==='s'?fillString:fillKeys)(x,${SR},440*2**((m-69)/12));finish(x);postMessage([k+m,x],[x.buffer])}close()}`;
     const u=URL.createObjectURL(new Blob([src],{type:'text/javascript'})),w=new Worker(u);w.onmessage=e=>{if(!cache[e.data[0]])hold(...e.data)};w.onerror=()=>w.terminate();w.postMessage(want)}catch{}}
 function open(){ // called with every new song: its own outputs, and an empty space
@@ -180,7 +180,7 @@ function open(){ // called with every new song: its own outputs, and an empty sp
   cache.room||=(()=>{const n=ac.sampleRate*3|0,ir=ac.createBuffer(2,n,ac.sampleRate);for(let ch=0;ch<2;ch++){const x=ir.getChannelData(ch);let lp=0;for(let i=0;i<n;i++){const t=i/n,k=.55*(1-t)**1.5+.04;lp+=((Math.random()*2-1)-lp)*k;x[i]=lp*Math.exp(-t*6.2)*Math.min(1,i/900)}}return ir})();
   room.buffer=cache.room;wet=ac.createGain();wet.gain.value=.9;wet.connect(room);room.connect(bus);grit=null;
   // near to dreamy is one shared echo and a veil over everything, so it costs the same at both ends however much is playing
-  {const veil=ac.createBiquadFilter(),send=ac.createGain(),d=ac.createDelay(2.5),f=ac.createBiquadFilter(),back=ac.createGain(),out=ac.createGain();veil.frequency.value=16000;veil.Q.value=.3;bus.disconnect();bus.connect(veil);veil.connect(song);f.frequency.value=2100;send.gain.value=0;back.gain.value=.4;out.gain.value=.8;wet.connect(send);send.connect(d);d.connect(f);f.connect(back);back.connect(d);f.connect(out);out.connect(bus);out.connect(room);haze={veil,send,d,back,was:-1,at:0}}L=[];gone=[];solo=null;padEnd=0;root=38;pens.clear();acts.clear();sure={};setFeel(.46,.5);strike3.fill(0)}
+  {const veil=ac.createBiquadFilter(),send=ac.createGain(),d=ac.createDelay(2.5),f=ac.createBiquadFilter(),back=ac.createGain(),out=ac.createGain();veil.frequency.value=16000;veil.Q.value=.3;bus.disconnect();bus.connect(veil);veil.connect(song);f.frequency.value=2100;send.gain.value=0;back.gain.value=.4;out.gain.value=.8;wet.connect(send);send.connect(d);d.connect(f);f.connect(back);back.connect(d);f.connect(out);out.connect(bus);out.connect(room);haze={veil,send,d,back,was:-1,at:0}}L=[];gone=[];solo=null;padEnd=0;root=38;scale=0;named=0;ringing=null;pens.clear();acts.clear();sure={};setFeel(.46,.5);strike3.fill(0)}
 function hit(buf,t,vel,{cut=1200,pan=0,send=.35,len=3.5,m=0,kind=''}={}){const s=ac.createBufferSource(),f=ac.createBiquadFilter(),a=ac.createGain(),p=ac.createStereoPanner(),w=ac.createGain();s.buffer=buf;f.type='lowpass';f.frequency.value=cut+5200*vel**1.6;p.pan.value=pan;w.gain.value=send;
   const v=.42*vel;a.gain.setValueAtTime(v,t);a.gain.setValueAtTime(v,t+len*.75);a.gain.linearRampToValueAtTime(0,t+len);s.connect(f);f.connect(a);a.connect(p);p.connect(bus);p.connect(w);w.connect(wet);s.start(t);s.stop(t+len+.02);log.push([t,m,vel,kind]);}
 const pluck=(m,t,v,o={})=>hit(made('s',m),t,v,{m,kind:'string',...o}),felt=(m,t,v,o={})=>hit(made('k',m),t,v,{m,kind:'keys',cut:900,...o});
@@ -198,16 +198,24 @@ function edge(m,t,v,len=.3,pan=0,open=1){ // the hard voice: two rough saws push
   if(!grit){grit=ac.createWaveShaper();const c=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;c[i]=Math.tanh(x*3.4)}grit.curve=c;grit.oversample='2x';const f=ac.createBiquadFilter();f.frequency.value=6800;const g0=ac.createGain();g0.gain.value=.2;grit.connect(f);f.connect(g0);g0.connect(bus);const w=ac.createGain();w.gain.value=.16;g0.connect(w);w.connect(wet)}
   const f=ac.createBiquadFilter(),a=ac.createGain(),p=ac.createStereoPanner(),end=t+len+.06;f.Q.value=3;f.frequency.setValueAtTime(Math.min(9000,hz(m)*(3+7*v)*open),t);f.frequency.exponentialRampToValueAtTime(Math.max(120,hz(m)*1.4),t+len);a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(.5*v,t+.004);a.gain.exponentialRampToValueAtTime(.002,end);p.pan.value=pan;
   for(const d of[-9,9]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=hz(m);o.detune.value=d;o.connect(f);o.start(t);o.stop(end+.02)}f.connect(a);a.connect(p);p.connect(grit);log.push([t,m,v,'edge'])}
-const SCALE=[0,2,4,7,9],note=d=>50+12*Math.floor(d/5)+SCALE[mod(d,5)],CHORD=[[38,[54,57,62]],[47,[54,59,62]],[43,[55,59,62]],[45,[52,57,62]]];
+// five-note scales on D. `low` is what the base may play, and `chords` what each of its notes brings along, by pitch (0 is C). A line keeps its shape in all of them
+const SCALES=[
+ {name:'Major pentatonic',notes:'D E F♯ A B',set:[0,2,4,7,9],low:[2,4,6,7,9,11],chords:{2:[54,57,62],4:[55,59,64],6:[54,57,61],7:[55,59,62],9:[52,57,62],11:[54,59,62]}},
+ {name:'Minor pentatonic',notes:'D F G A C',set:[0,3,5,7,10],low:[2,4,5,7,9,10],chords:{2:[53,57,62],4:[55,58,62],5:[53,57,60],7:[55,58,62],9:[52,57,60],10:[53,58,62]}},
+ {name:'Egyptian',notes:'D E G A C',set:[0,2,5,7,10],low:[2,4,5,7,9,0],chords:{2:[55,57,62],4:[52,55,62],5:[53,57,60],7:[55,60,62],9:[52,55,60],0:[55,60,64]}},
+ {name:'Hirajoshi',notes:'D E F A B♭',set:[0,2,3,7,8],low:[2,4,5,7,9,10],chords:{2:[53,57,62],4:[55,58,62],5:[53,57,60],7:[55,58,62],9:[52,57,62],10:[53,58,62]}},
+ {name:'Insen',notes:'D E♭ G A C',set:[0,1,5,7,10],low:[2,3,5,7,9,0],chords:{2:[55,57,62],3:[55,58,63],5:[53,57,60],7:[55,58,62],9:[55,57,60],0:[55,60,63]}}];
+const lowOf=c=>{const o=[];for(let m=33;o.length<15;m++)if(c.low.includes(m%12))o.push(m);return o};for(const c of SCALES)c.bass=lowOf(c);
+let scale=0,named=0,ringing=null;const noteIn=(c,d)=>50+12*Math.floor(d/5)+c.set[mod(d,5)],note=d=>noteIn(SCALES[scale],d);
 const soft=()=>clamp(1-(feel-.18)/.27),hard=()=>clamp((feel-.55)/.25),hash=(a,b)=>{const x=Math.sin(a*12.9898+b*78.233)*43758.5453;return x-Math.floor(x)};
 /* ---------- the instruments a line can be tuned to ---------- */
 const TUNE=['as drawn','voice','strings','glass','crisp','bass'],GRID=[0,4,4,3,2,0],GAP=[0,3,2,2,1,0];
-const BASS=[33,35,38,40,42,43,45,47,50,52,54,55,57,59,62],TRIAD={2:[54,57,62],4:[55,59,64],6:[54,57,61],7:[55,59,62],9:[52,57,62],11:[54,59,62]},isBase=l=>l.tune>4.5,topOf=l=>isBase(l)?14:18; // the chords follow whatever the base is playing
+const isBase=l=>l.tune>4.5,topOf=l=>isBase(l)?14:18; // the chords follow whatever the base is playing
 function voice(l,o,t,v,d){voices++;const k=l.k,m=note(d),pan=((k%4)-1.5)*.32,a=soft(),h=hard(),b=1-a-h;v/=Math.sqrt(Math.max(1,L.length*.45));
   if(a>.05){k%3===1?bow(m,t,v*a*1.05,Math.min(10,Math.max(3,o.len||4))*U,l.lastM,pan):felt(m+(k%3===2?12:0),t,v*a*(k%3===2?.85:1.4),{pan,send:.85,cut:560+860*v});l.lastM=m}
   if(b>.05)k%2?pluck(m,t,v*.85*b,{pan,send:.45,cut:3180}):felt(m,t,v*b,{pan,send:.45,cut:860+1100*v});
   if(h>.05){if(k%3===1)pluck(m+12,t,v*h*1.3,{pan,cut:7100,send:.25});else edge(m,t,v*h*1.5,Math.min(3,o.len||2)*U*.9,pan,k%3?1.6:1.1)}}
-function bass(l,o,t,v,d){v*=clamp(.5+(o.len||4)/20,.5,1);const m=BASS[clamp(Math.round(d),0,14)],h=hard();low(m,t,.62*v*(1-.35*h),Math.max(.5,Math.min(1.9,(o.len||4)*U)));felt(m+12,t,.5*v,{pan:0,send:.35,cut:900+900*feel});if(h>.05)edge(m-(m>42?12:0),t,.42*h*v,Math.min(4,o.len||2)*U*.8,0,1.6)}
+function bass(l,o,t,v,d){v*=clamp(.5+(o.len||4)/20,.5,1);const m=SCALES[scale].bass[clamp(Math.round(d),0,14)],h=hard();low(m,t,.62*v*(1-.35*h),Math.max(.5,Math.min(1.9,(o.len||4)*U)));felt(m+12,t,.5*v,{pan:0,send:.35,cut:900+900*feel});if(h>.05)edge(m-(m>42?12:0),t,.42*h*v,Math.min(4,o.len||2)*U*.8,0,1.6)}
 function tuned(l,o,t,v,d,g=1){voices++;const m=note(d)+(d<5?12:0),h=hard(),pan=((l.k%4)-1.5)*.16,w=i=>Math.max(0,1-Math.abs(l.tune-i));if(w(0)>.05)voice(l,o,t,v*w(0),d);v=Math.max(v,.6*g);
   if(w(1)>.05){bow(m,t,1.75*v*w(1),Math.max(3,o.len||4)*U,l.lastM,pan,.05+.12*(1-h));bow(m+12,t+.03,.45*v*w(1),Math.max(2,(o.len||4)*.8)*U,null,-pan)}
   if(w(2)>.05){pluck(m,t,1.05*v*w(2),{pan,send:.5,cut:3200});pluck(m-12,t+.02,.6*v*w(2),{pan:-pan,send:.4,cut:1500})}
@@ -230,8 +238,12 @@ function tick(t,n){voices=0;
       if(ph===6&&o.len>=4&&at(o.len>>1)){const x=l.notes[(i+1)%l.notes.length];sound(l,{...o,len:2},t,v*.6,Math.round((o.d+x.d)/2)+(x.d===o.d?1:0))}})}
   if(!L.length)return;const h=hard(),q=n%16,quiet=solo?.3:1; // the base plays itself, as a line. What is left here is only the drums and drive that come with a hard mood
   if(h>.05){if(n<padEnd&&n%2===0&&q!==2)edge(root-(root>40?12:0)+(q===14?12:0),t,.36*h*quiet*(n%4?.75:1),U*1.7,0,1.6);if(n%4===0)kick(t,.85*h*quiet);if(q===4||q===12)brush(t,.34*h*quiet,1960,.19);if(n%2||feel<.8)brush(t,.07*h*quiet,7600,.05,.25)}}
-function chord(l,o,t,n){if(n<padEnd)return;root=BASS[clamp(o.d+(l.shift||0),0,14)];let gap=l.dur;for(const x of l.notes){const g=mod(x.r-o.r,l.dur);if(g>=8&&g<gap)gap=g}gap=clamp(gap,8,32);padEnd=n+gap;
-  pad(TRIAD[mod(root,12)]||TRIAD[2],t,U*gap,(.55+.12*Math.min(4,L.length))*mix(.75,1.1,side)*(1-.5*hard())*(solo&&solo!==l?.25:1),480+320*(.5+.5*Math.sin(n*.025)))}
+function chord(l,o,t,n){if(n<padEnd)return;let gap=l.dur;for(const x of l.notes){const g=mod(x.r-o.r,l.dur);if(g>=8&&g<gap)gap=g}gap=clamp(gap,8,32);padEnd=n+gap;ring(l,o,t,gap)}
+function ring(l,o,t,gap){const c=SCALES[scale];root=c.bass[clamp(o.d+(l.shift||0),0,14)];const dry=ac.createGain(),far=ac.createGain(),was=[bus,wet];dry.connect(bus);far.connect(wet);bus=dry;wet=far; // each chord has its own fader, so a change of scale can lift the old one out
+  pad(c.chords[mod(root,12)]||c.chords[2],t,U*gap,(.55+.12*Math.min(4,L.length))*mix(.75,1.1,side)*(1-.5*hard())*(solo&&solo!==l?.25:1),480+320*(.5+.5*Math.sin(step*.025)));[bus,wet]=was;ringing={l,o,dry,far}}
+function rescale(){scale=(scale+1)%SCALES.length;named=2.6;sure.scale=true;const c=SCALES[scale],t=jamNow()+.02;for(let d=0;d<6;d++)felt(noteIn(c,d+5),t+d*.085,.42,{send:.6,cut:1900}); // the new notes, once, from low to high
+  if(ringing){const{l,o,dry,far}=ringing,left=padEnd-pos();for(const g of[dry,far])g.gain.setTargetAtTime(0,t,.06);ringing=null;if(left>3&&L.includes(l))ring(l,o,t+.05,left)}
+  for(const l of L){l.fl=.8;l.lastM=undefined}if(!xr)say(`${c.name}: ${c.notes}`)}
 /* ---------- making, tuning and losing a line. Lengths here are in the figure's own units; `per` is how many of those one real meter of hand movement covers ---------- */
 const TALL=1.5,STEP=TALL/7,deg=y=>clamp(Math.round((y+TALL)/STEP),0,18),stepOf=l=>l.ys||STEP,baseOf=l=>l.y0??-TALL,degOn=(l,y)=>clamp(Math.round((y-baseOf(l))/stepOf(l)),0,topOf(l)),far=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
 const freeSlot=()=>{for(;;){for(let k=0;k<SLOTS;k++)if(![...L,...gone,...pens.values()].some(l=>l.k===k))return k;if(gone.length)gone.shift();else if(L.length)L.splice(Math.max(0,L.findIndex(l=>!isBase(l))),1);else return 0}};
@@ -274,7 +286,7 @@ function play(dt,hands,per){marks.length=0;label=null;if(solo&&!L.includes(solo)
     if(h.down&&!s.was&&!a){const other=[...acts].find(([k])=>k!==h.key),o=other?.[1];s.p=h.p;const lit=s.lit&&now-s.lit.t<280&&(s.lit.core?Math.hypot(...h.p):s.lit.n?far(s.lit.p,h.p):nearest(s.lit.l,h.p).d)<(s.lit.n?.045:.075)*per?s.lit:null; // whatever was glowing as the fingers closed is what they get
       const held=o?.kind==='line'?nearest(o.l,h.tip||h.p):null;
       if(held&&held.d<.075*per){const f=hands.find(g=>g.key===other[0]),gap=f?far(f.p,h.p):0;if(held.d<.045*per&&gap>.05*per){const l=o.l,z=o.slides.get(h.key);if(z&&now-z.t<900)retune(l,z.was);l.off=[0,0,0];l.shift=0;acts.set(h.key,{kind:'stretch',l,first:other[0],gap,size:l.size||1,ys:stepOf(l),y0:baseOf(l),pts:l.pts.map(q=>q.p),c:f.p.map((v,i)=>(v+h.p[i])/2)});o.pulled=true;l.fl=1}}// the other hand of a pair: it tunes, pinched or not
-      else if((lit?lit.core:Math.hypot(...h.p)<.045*per)&&o?.kind!=='core')acts.set(h.key,{kind:'core',p:h.p,f:feel,m:side});
+      else if((lit?lit.core:Math.hypot(...h.p)<.045*per)&&o?.kind!=='core')acts.set(h.key,{kind:'core',p:h.p,f:feel,m:side,t:now,o:h.p,live:false});
       else{const b=o?null:lit?(lit.n&&L.includes(lit.l)&&lit.l.notes.includes(lit.n)?lit:null):noteNear(h.p,.02*per);if(b){acts.set(h.key,pinchNote(b,h,now));s.was=h.down;continue}
         const c=lit?.l&&L.includes(lit.l)?nearest(lit.l,h.p):closest(h.p,.028*per);
         if(c&&!(o?.kind==='line'&&o.l===c.l)){acts.set(h.key,{kind:'line',l:c.l,c:c.c,p:h.p,moved:0,t:now,slides:new Map()});c.l.fl=.6;sound(c.l,{...c.l.notes[0],len:3},jamNow()+.004,.35)}
@@ -285,7 +297,7 @@ function play(dt,hands,per){marks.length=0;label=null;if(solo&&!L.includes(solo)
     if(a.kind==='draw'){const full=extend(a.pen,[...s.p],s.now||0,per,dt);if(!h.down||full){if(!full&&a.pen.moved<.03&&now-a.t<400)solo=null;close(a.pen);acts.delete(key)}}
     else if(a.kind==='stretch'){const f=hands.find(g=>g.key===a.first),l=a.l;if(!h.down||!f||!f.down||!L.includes(l)){acts.delete(key);acts.delete(a.first);l.off=[0,0,0];l.shift=0;sure.stretched=true;continue}stretch(a,far(f.p,h.p)/a.gap);l.hot=1;for(const p of[h.p,f.p])marks.push({p,r:.013,g:1.5});label={p:f.p.map((v,i)=>(v+h.p[i])/2),t:l.size>a.size*1.04?'louder':l.size<a.size*.96?'quieter':'pull'}}
     else if(a.kind==='note'){if(!L.includes(a.l)){acts.delete(key);continue}if(now-a.t<140)a.p=h.p;const dy=h.p[1]-a.p[1];a.moved=Math.max(a.moved,Math.abs(dy)/per);const live=a.moved>.012,d=live?pull(a,dy):a.d,b=beadAt(a.l,a.n).p;marks.push({p:b,r:.016,g:1.8});label={p:b,t:'move the note'};a.l.hot=1;if(!h.down){acts.delete(key);const l=a.l;l.pts.forEach((q,i)=>q.p[1]=a.y[i]+a.w[i]*(d-a.d)*stepOf(l));a.n.d=d;measure(l);if(d!==a.d)sure.edited=true;else if(now-a.t<400)spot(l)}}
-    else if(a.kind==='core'){nearCore=true;const y=(h.p[1]-a.p[1])/per/.22,x=(h.p[0]-a.p[0])/per/.22;if(Math.hypot(x,y)>.2)sure.core=true;setFeel(a.f+y,a.m+x);if(!h.down)acts.delete(key)}
+    else if(a.kind==='core'){nearCore=true;const off=far(h.p,a.o);if(!a.live&&off>.04*per)a.live=true;else if(now-a.t<140&&!a.live)a.p=h.p;else if(!a.live&&far(h.p,a.p)>.018*per){a.live=true;a.p=h.p}if(!h.down&&!a.live&&now-a.t<450)rescale();const y=(h.p[1]-a.p[1])/per/.22,x=(h.p[0]-a.p[0])/per/.22;if(Math.hypot(x,y)>.2)sure.core=true;if(a.live)setFeel(a.f+y,a.m+x);if(!h.down)acts.delete(key)}
     else if(a.kind==='carry'){if(!h.down)for(const[k,b]of[...acts])if(b.kind==='carry')acts.delete(k)}
     else{const l=a.l;if(!L.includes(l)){acts.delete(key);continue}if(a.pulled)continue;if(now-a.t<140)a.p=h.p;const d=sub(h.p,a.p);l.off=d;a.moved=Math.max(a.moved,Math.hypot(...d)/per);l.hot=1;{const D=l.notes.filter(n=>!n.more).map(n=>n.d),z=a.moved<.022||a.tuned?0:clamp(Math.round(d[1]/stepOf(l)),-Math.min(...D),Math.max(0,topOf(l)-Math.max(...D)));if(z!==(l.shift||0)){l.shift=z;l.fl=.7}}
       const reach=clamp(Math.max(a.c,l.len-a.c)*.94,.07*per,.3*per);let sliding=false;
@@ -325,16 +337,17 @@ function wires(dt,room,x,y,z,per){ // room: figure place to room place
   for(let k=0;k<3;k++){const a=clock*.35+k*2.1,c=Math.cos(a),n=Math.sin(a),X=x.map((v,i)=>v*c+z[i]*n),Y=y.map((v,i)=>v*Math.cos(k+a*.6)+(x[i]*-n+z[i]*c)*Math.sin(k+a*.6));let p=null;
     for(let i=0;i<=30;i++){const q=i/30*TAU,r=R*(1+h*.3*(i%2?1:-1)),w=o.map((v,j)=>v+(X[j]*Math.cos(q)+Y[j]*Math.sin(q))*r);if(p)line(...p,...w,g,1);p=w}}
   for(const m of marks)circle(room(m.p),x,y,m.r*s,m.n||18,m.g,.3);
-  words+=(([...acts.values()].some(a=>a.kind==='core')?1:0)-words)*Math.min(1,dt*9);
+  words+=(([...acts.values()].some(a=>a.kind==='core'&&a.live)?1:0)-words)*Math.min(1,dt*9);
   if(words>.03){const B=.055*s,at=(a,b)=>o.map((v,i)=>v+x[i]*a*B+y[i]*b*B);for(const[a,b,c,d]of[[-1,-1,1,-1],[1,-1,1,1],[1,1,-1,1],[-1,1,-1,-1],[-1,0,1,0],[0,-1,0,1]])line(...at(a,b),...at(c,d),.4*words);const c=at(side*2-1,feel*2-1);for(const r of[.004,.007,.01])circle(c,x,y,r*s,14,1.5*words,1)}}
-const HINT=['Pinch the air and draw a line','The low line is the base. Move its rings','Quick pinch on a line to hear it on its own','Hold a line, slide your other hand along it','Pinch the light in the middle and move it','Pull a line with both hands: louder','Carry a line somewhere else, or flick it away'];
+const HINT=['Pinch the air and draw a line','The low line is the base. Move its rings','Quick pinch on a line to hear it on its own','Hold a line, slide your other hand along it','Hold the light in the middle and move it','Quick pinch on the middle light: new scale','Pull a line with both hands: louder','Carry a line somewhere else, or flick it away'];
 let hint=null,hintA=0;
 function tags(dt,room,x,y,per){const s=hand3,out=[],o=room([0,0,0]),put=(t,p,h,a=1)=>out.push({t,p,h:h*s,a}),up=(p,k)=>p.map((v,i)=>v+y[i]*k*s),right=(p,k)=>p.map((v,i)=>v+x[i]*k*s);
   if(label)put(label.t,up(room(label.p),.032),.021);if(words>.05){const B=.055;put('harder',up(o,B+.016),.017,words);put('gentler',up(o,-B-.016),.017,words);put('near',right(o,-B-.03),.017,words);put('dreamy',right(o,B+.033),.017,words)}
-  const want=!L.length?0:!sure.edited&&L.some(l=>l.auto)?1:!sure.solo?2:!sure.tuned?3:!sure.core?4:!sure.stretched?5:!sure.threw&&!sure.placed?6:null;if(want!==hint){hintA-=dt*2.5;if(hintA<=0){hint=want;hintA=0}}else hintA=Math.min(1,hintA+dt*1.2);
+  named=Math.max(0,named-dt);{const c=SCALES[scale],f=Math.max(words,Math.min(1,named*2)),k=words>.05?.105:.05;if(f>.03&&!label){put(c.name,up(o,k+.012),.021,f);put(c.notes,up(o,k-.014),.017,f*.85)}}
+  const want=!L.length?0:!sure.edited&&L.some(l=>l.auto)?1:!sure.solo?2:!sure.tuned?3:!sure.core?4:!sure.scale?5:!sure.stretched?6:!sure.threw&&!sure.placed?7:null;if(want!==hint){hintA-=dt*2.5;if(hintA<=0){hint=want;hintA=0}}else hintA=Math.min(1,hintA+dt*1.2);
   if(hint!==null&&hintA>.02&&!label)put(HINT[hint],up(o,.168),.0165,hintA*.85*(pens.size?.25:1));return out}
-const ALL=[...TUNE,'louder','quieter','pull','move the note','harder','gentler','near','dreamy',...HINT];
-return{open,tick,play,frame,wires,tags,corner,ALL,carrying:()=>[...acts.values()].some(a=>a.kind==='carry'),mood:()=>[hard(),clamp(side*2-1),Math.min(.7,Math.hypot(feel-.46,side-.5)*1.15)],get bpm(){return 15/U},log,get L(){return L},get pens(){return pens},get acts(){return acts},get gone(){return gone},get solo(){return solo},marks,beadAt,isBase,setFeel,get feel(){return[feel,side]},retune}})();
+const ALL=[...TUNE,'louder','quieter','pull','move the note','harder','gentler','near','dreamy',...SCALES.flatMap(c=>[c.name,c.notes]),...HINT];
+return{open,tick,play,frame,wires,tags,corner,ALL,carrying:()=>[...acts.values()].some(a=>a.kind==='carry'),mood:()=>[hard(),clamp(side*2-1),Math.min(.7,Math.hypot(feel-.46,side-.5)*1.15)],get bpm(){return 15/U},log,get L(){return L},get pens(){return pens},get acts(){return acts},get gone(){return gone},get solo(){return solo},get scale(){return SCALES[scale].name},SCALES,rescale,marks,beadAt,isBase,setFeel,get feel(){return[feel,side]},retune}})();
 TUNES.push({name:'Your music',get bpm(){return J.bpm},gain:1,echo:[.75,.3,3200],play:(t,step)=>J.tick(t,step)});
 function beat(until=ac.currentTime+(xr&&jamOn()?.07:.15)){if(!song)return;const T=TUNES[tune],s16=60/T.bpm/4;while(nextT<until){T.play(nextT,step,s16);step++;nextT+=s16}}
 /* Lantern Helper (the Android app in helper/) sees the shape of whatever the device is playing and passes it over on this device only. */
@@ -1075,7 +1088,7 @@ async function tryOut(f){
     await (await caches.open('lantern-try')).put(new URL('./try',location.href),new Response(text,{headers:{'content-type':'text/html; charset=utf-8'}}));location.href='./try'}
   catch{say("Couldn't open the test version. Reload the page and try again.")}}
 fresh3();setInterval(fresh3,20000);document.addEventListener('visibilitychange',fresh3);$('open').onclick=()=>$('file').click();$('file').onchange=e=>{add(e.target.files);e.target.value=''};
-$('jam').onclick=()=>{if(jamOn()){stop();tune=0;ui();return}if(playing)stop();el?.pause();cur=-1;tune=JAM;if(ac)hush();start().then(()=>{if(jamOn())say(xrMode?'Press XR, then pinch the air and draw a line. It loops, and becomes part of the figure. You can also drag to draw here.':'Drag to draw a line, and it loops. Click a line to hear it on its own, drag it to move it, flick it to throw it out. The low line is the base: drag its notes.')})};
+$('jam').onclick=()=>{if(jamOn()){stop();tune=0;ui();return}if(playing)stop();el?.pause();cur=-1;tune=JAM;if(ac)hush();start().then(()=>{if(jamOn())say(xrMode?'Press XR, then pinch the air and draw a line. It loops, and becomes part of the figure. You can also drag to draw here.':'Drag to draw a line, and it loops. Click a line to hear it on its own, drag it to move it, flick it to throw it out. The low line is the base: drag its notes. Click the middle to change the scale.')})};
 {const at=e=>{const q=cv.getBoundingClientRect();mouse.x=((e.clientX-q.left)/q.width*2-1)*q.width/q.height/FLAT;mouse.y=(1-(e.clientY-q.top)/q.height*2)/FLAT;mouse.on=true};
 cv.addEventListener('pointerdown',e=>{if(!jamOn()||e.button)return;at(e);mouse.down=true;cv.setPointerCapture(e.pointerId)});cv.addEventListener('pointermove',at);for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>mouse.down=false);
 addEventListener('keydown',e=>{if(e.key==='Shift'&&!e.repeat&&jamOn())mouse.pin=[mouse.x,mouse.y,0]});addEventListener('keyup',e=>{if(e.key==='Shift')mouse.pin=null});addEventListener('blur',()=>{mouse.pin=null;mouse.down=false})}
