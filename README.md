@@ -44,7 +44,7 @@ Press **Make music**, then **XR**. The figure starts empty and is built from wha
 - Pinch a line with both hands and pull apart or together: bigger and louder, or smaller and quieter
 - Flick a held line to throw it away
 - The base is the low line that appears with your first one. Pinch its four notes to move them; the chords follow. Throw it out for no base, or tune any line to bass to use your own
-- Pinch the light in the middle and move: up is harder, down is gentler, sideways goes from alone to swarm
+- Pinch the light in the middle and move: up is harder, down is gentler, sideways goes from near and dry to dreamy and full of echoes
 - Pinch the air with both hands at once: move or resize everything
 
 On a flat screen, drag to draw, click a line to spotlight it, drag it to move it, flick it to throw it, drag the middle, and hold `Shift` on a line while sliding along it to tune it. There is room for seven lines; an eighth replaces the oldest.
