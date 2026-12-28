@@ -51,6 +51,7 @@ Working on one line, with the rest quiet:
 - Hold it and twist your right wrist: its sound (as drawn, voice, strings, glass, crisp, bass)
 - Hold it and twist your left wrist: its speed (quarter, half, normal, double)
 - Pinch a ring and move it up or down: one note
+- Pull a ring off the line and let go: removes that note
 - Quick pinch on the line, or on empty air: back to everything
 
 The low line that appears with your first one is the base, and the chords follow it. Throw it out for no base, or twist any line to bass to use your own: it slows down to four long notes that follow its shape.
