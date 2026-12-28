@@ -43,7 +43,7 @@ Press **Make music**, then **XR**. The figure starts empty and is built from wha
 - Carry a line and let go: it stays there. Higher or lower shifts all its notes
 - Pinch a line with both hands and pull apart or together: bigger and louder, or smaller and quieter
 - Flick a held line to throw it away
-- The base is the low line that appears with your first one. Pinch its four notes to move them; the chords follow. Throw it out for no base, or tune any line to bass to use your own
+- The base is the low line that appears with your first one. Pinch its four notes to move them; the chords follow. Throw it out for no base, or tune any line to bass to use your own: it slows down to four long notes that follow its shape
 - Pinch the light in the middle and move: up is harder, down is gentler, sideways goes from near and dry to dreamy and full of echoes
 - Quick pinch on the light in the middle: changes the scale. There are five, all with five notes: major pentatonic, minor pentatonic, Egyptian, hirajoshi and insen. Lines keep their shape, and the base and its chords follow
 - Pinch the air with both hands at once: move or resize everything
