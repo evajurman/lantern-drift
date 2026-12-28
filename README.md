@@ -38,17 +38,24 @@ Forms, colors and styles drift through endless blends, each on its own clock, st
 Press **Make music**, then **XR**. The figure starts empty and is built from what you draw.
 
 - Pinch the air and move: draws a line that loops. Higher is a higher note; slow is soft and sparse, fast is strong and quick
-- Pinch a line to hold it, then slide the other hand along it: tunes the whole line (as drawn, voice, strings, glass, crisp, bass)
-- Quick pinch on a line: spotlights it. The rest go quiet, and its notes show as rings you can move one by one. Pinch it again, or empty air, to bring everything back
 - Carry a line and let go: it stays there. Higher or lower shifts all its notes
 - Pinch a line with both hands and pull apart or together: bigger and louder, or smaller and quieter
-- Flick a held line to throw it away
-- The base is the low line that appears with your first one. Pinch its four notes to move them; the chords follow. Throw it out for no base, or tune any line to bass to use your own: it slows down to four long notes that follow its shape
-- Pinch the light in the middle and move: up is harder, down is gentler, sideways goes from near and dry to dreamy and full of echoes
-- Quick pinch on the light in the middle: changes the scale. There are five, all with five notes: major pentatonic, minor pentatonic, Egyptian, hirajoshi and insen. Lines keep their shape, and the base and its chords follow
+- Flick a line to throw it away
+- Quick pinch on a line: work on it alone (below)
+- Quick pinch on the light in the middle: changes the scale. There are five, all with five notes: major pentatonic, minor pentatonic, Egyptian, hirajoshi and insen
+- Hold the light in the middle and move: up is harder, down is gentler, sideways goes from near and dry to dreamy and full of echoes
 - Pinch the air with both hands at once: move or resize everything
 
-On a flat screen, drag to draw, click a line to spotlight it, drag it to move it, flick it to throw it, drag the middle, and hold `Shift` on a line while sliding along it to tune it. There is room for seven lines; an eighth replaces the oldest.
+Working on one line, with the rest quiet:
+
+- Hold it and twist your right wrist: its sound (as drawn, voice, strings, glass, crisp, bass)
+- Hold it and twist your left wrist: its speed (quarter, half, normal, double)
+- Pinch a ring and move it up or down: one note
+- Quick pinch on the line, or on empty air: back to everything
+
+The low line that appears with your first one is the base, and the chords follow it. Throw it out for no base, or twist any line to bass to use your own: it slows down to four long notes that follow its shape.
+
+On a flat screen, drag to draw or carry, click a line to work on it, scroll for its sound and `Shift` + scroll for its speed. There is room for seven lines; an eighth replaces the oldest.
 
 ## Lantern Helper: follow any music app on Android
 
