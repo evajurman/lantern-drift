@@ -4,6 +4,8 @@ A music visualizer that runs in the browser and installs as an app. It opens wit
 
 The music maker has its own address to share: https://evajurman.github.io/lantern-drift/music/
 
+Curious why it sounds good? [How the music works](HOW-IT-WORKS.md) covers the music theory, the math and the decisions behind it.
+
 Sound is analyzed live on the device. It is never recorded, played back or uploaded.
 
 ## Classic
@@ -56,7 +58,7 @@ Choose **XR** and press **Make music**, then **XR**. The space starts silent and
 - Quick pinch on a line: work on it alone (below)
 - Pinch the air with both hands at once: move or resize everything
 
-**The light in the middle is the style.** Hold it and pull it toward a name: folk, orchestra, lo-fi, funk, rock, synthwave, house or 8-bit. Further out is harder and faster. A quick pinch is the next scale: major pentatonic, minor pentatonic, Egyptian, Hirajoshi or Insen. Each style's sounds are made the first time you visit it, and the old style plays on until they are ready.
+**The light in the middle is the style.** Hold it and pull it toward a name: folk, orchestra, lo-fi, funk, rock, synthwave, house or 8-bit. Further out is harder and faster. A quick pinch is the next scale: major pentatonic, minor pentatonic, Egyptian, Hirajoshi, Insen or hexatonic blues. Each style's sounds are made the first time you visit it, and the old style plays on until they are ready.
 
 **The three lights at the lower left are drums, bass and chords.** A quick pinch steps through three patterns, then your own if you have made one, then off. Hold one and move up or down for its volume. Each part is a ring of dots around the middle (drums have three), once around for a bar. The rings turn in space, and lie flat when a hand comes near.
 

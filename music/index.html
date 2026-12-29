@@ -154,19 +154,23 @@ setInterval(()=>{if(!ac||ac.state!=='running')return;if(nextT<ac.currentTime-.3)
 /* Drums, bass and chords live on rings around the middle, once around for a bar of sixteen steps. A ring is silent and unseen until it is added. What is on it is exactly what plays */
 const LANE=['drums','drums','drums','bass','chords'],rings={drums:{on:false,z:.62},bass:{on:false,z:.62},chords:{on:false,z:.62}};let dots=[0,1,2,3,4].map(()=>Array(16).fill(0)),mine={drums:false,bass:false,chords:false},vary={drums:0,bass:0,chords:0},held=[],hitAt=[0,1,2,3,4].map(()=>Array(16).fill(0));
 const digit=c=>c>='1'&&c<='9'?+c/9:0;
-/* five-note scales on D. `low` is what the bass line may land on, and `chords` what each of those notes brings with it, by pitch (0 is C) */
+/* scales on D, five notes each but for the last. `low` is what the bass line may land on, and `chords` what each of those notes brings with it, by pitch (0 is C) */
 const SCALES=[
  {n:'Major pentatonic',set:MAJ,low:[2,4,6,7,9,11],chords:{2:[54,57,62],4:[55,59,64],6:[54,57,61],7:[55,59,62],9:[52,57,61],11:[54,59,62]}},
  {n:'Minor pentatonic',set:MIN,low:[2,4,5,7,9,10],chords:{2:[53,57,62],4:[55,58,62],5:[53,57,60],7:[55,58,62],9:[52,57,60],10:[53,58,62]}},
  {n:'Egyptian',set:[0,2,5,7,10],low:[2,4,5,7,9,0],chords:{2:[55,57,62],4:[52,55,62],5:[53,57,60],7:[55,60,62],9:[52,55,60],0:[55,60,64]}},
  {n:'Hirajoshi',set:[0,2,3,7,8],low:[2,4,5,7,9,10],chords:{2:[53,57,62],4:[55,58,62],5:[53,57,60],7:[55,58,62],9:[52,57,62],10:[53,58,62]}},
- {n:'Insen',set:[0,1,5,7,10],low:[2,3,5,7,9,0],chords:{2:[55,57,62],3:[55,58,63],5:[53,57,60],7:[55,58,62],9:[55,57,60],0:[55,60,63]}}];
+ {n:'Insen',set:[0,1,5,7,10],low:[2,3,5,7,9,0],chords:{2:[55,57,62],3:[55,58,63],5:[53,57,60],7:[55,58,62],9:[55,57,60],0:[55,60,63]}},
+ // the minor pentatonic with one tense note squeezed in. Its chords are sevenths, whose bright thirds rub against the scale, as they do in blues
+ {n:'Hexatonic blues',set:[0,3,5,6,7,10],low:[2,5,7,9,10,0],chords:{2:[54,57,60],5:[53,57,60],7:[53,59,62],9:[55,61,64],10:[53,56,62],0:[52,55,60]}}];
+// go up or down in fifths of an octave. With six notes the blue one is stepped over, and borrows the harmony of the note below it, so a harmony still lands on a third, fourth, fifth or sixth
+const rise=(d,k)=>{if(S5().set.length===5)return d+k;if(k%5===0)return d+6*k/5;const i=mod(d,6),p=5*Math.floor(d/6)+(i>2?i-1:i)+k,j=mod(p,5);return 6*Math.floor(p/5)+(j>2?j+1:j)};
 for(const c of SCALES){c.lows=[];for(let m=33;m<49;m++)if(c.low.includes(m%12))c.lows.push(m)}
 let sc=null,roots=null,answers=true,scShow=0; // null: the style's own scale and its own four bass notes
 const own5=()=>at('chords').scale[1]===2?0:1,S5=()=>SCALES[sc??own5()],lowIdx=m=>{const w=S5().lows;let b=0;w.forEach((v,i)=>{if(Math.abs(v-m)<Math.abs(w[b]-m))b=i});return b};
 const carried=m=>{const st=at('chords').prog.find(c=>c[0]===m);if(sc===null&&st)return st;const c=S5(),q=c.lows[lowIdx(m)];return[q,c.chords[q%12]]};
 const chords4=()=>(roots||at('chords').prog.map(c=>c[0])).map(carried);
-const nameOf=([root,c])=>{const pc=mod(root,12),has=k=>c.some(m=>mod(m-root,12)===k);return['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'][pc]+(has(3)&&!has(4)?'m':has(4)?'':'sus')};
+const nameOf=([root,c])=>{const pc=mod(root,12),has=k=>c.some(m=>mod(m-root,12)===k);return['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'][pc]+(has(3)&&!has(4)?'m':has(4)?(c.length===3&&has(10)?'7':''):'sus')};
 // a line that plays bass takes over: the chords and the bass ring follow whichever of its notes sounded last
 const leader=()=>L.find(l=>l.role==='bass'&&l.notes.length),bassOf=d=>{let m=note(d)-24;while(m<33)m+=12;while(m>57)m-=12;return m};
 const chordAt=n=>{const l=leader();if(!l)return chords4()[chordNow(n)];const q=mod(n-l.st,l.dur);let o=l.notes.at(-1);for(const x of l.notes)if(x.r<=q)o=x;let m=bassOf(o.d);while(m>48)m-=12;return carried(m)};
@@ -187,20 +191,20 @@ function band(t,n){const q=n%16,bar=0,lift=lifted&&!mixing()?.5:1,[root,ch]=chor
 /* ---------- lines ---------- */
 const COL=[[255,206,140],[86,214,220],[255,92,138],[190,140,255],[255,138,92],[120,170,255],[170,235,190]],WHITE=[255,240,232],MAX=7;
 let L=[],pen=null,lifted=null,held1=null,gone=[],seq=0,grab=null;
-const note=d=>50+12*Math.floor(d/5)+S5().set[mod(d,5)],deg=y=>Math.round(clamp(1-(y-.04)/.92)*14),voice=l=>l.keep||at('lead').lead[l.t%5],ROLE={bass:'Bass',chords:'Chords',drums:'Drums'};
+const note=d=>{const c=S5().set,n=c.length;return 50+12*Math.floor(d/n)+c[mod(d,n)]},deg=y=>Math.round(clamp(1-(y-.04)/.92)*14),voice=l=>l.keep||at('lead').lead[l.t%5],ROLE={bass:'Bass',chords:'Chords',drums:'Drums'};
 const loud=z=>.22*10**(z*1.05); // from a fifth to about two and a half times
 function sing(l,o,t){setTimeout(()=>l[o.gh?'gf':'fl']=1,Math.max(0,(t-ac.currentTime)*1000));
   if(l.role){const g=loud(l.z)*1.45*(mixing()?1:lifted&&L.includes(lifted)&&lifted!==l?.42:l===lifted?1.4:1)*mix(.6,1,o.v),e=P.lead.e,len=Math.max(1.5,Math.min(16,o.len||3))*U; // a line can play any part: drums by height, a bass far below, or whole chords
     if(l.role==='drums'){const i=o.d<5?0:o.d<10?1:2,d=at('drums').drums[i];play(d[0],undefined,t,Math.max(.5,d[3])*g,0,bus.drums,i===2?.2:0)}
     else if(l.role==='bass'){const m=bassOf(o.d);play(at('bass').bass[0],m,t,g*.9,len*.95,bus.bass,0,.05)}
-    else{const n=at('chords').chords[e>.45?1:0];if(n==='power'){let m=note(o.d);while(m>50)m-=12;play(n,m,t,g*.95,len,bus.chords,0,.04)}else[0,2,4].forEach((k,i)=>play(n,note(o.d+k)-(o.d>8?12:0),t+i*(n==='guitar'?.014:0),g*.5,len,bus.chords,(i-1)*.25,.1))}return}
+    else{const n=at('chords').chords[e>.45?1:0];if(n==='power'){let m=note(o.d);while(m>50)m-=12;play(n,m,t,g*.95,len,bus.chords,0,.04)}else[0,2,4].forEach((k,i)=>play(n,note(rise(o.d,k))-(o.d>8?12:0),t+i*(n==='guitar'?.014:0),g*.5,len,bus.chords,(i-1)*.25,.1))}return}
   const n=voice(l),e=P.lead.e,others=!mixing()&&lifted&&L.includes(lifted)&&lifted!==l?.42:1,own=l===lifted&&!mixing()?1.5:1,m=note(o.d)+(n==='tri'?-12:0),len=Math.max(1.5,Math.min(12,o.len||3))*U*1.05;
   play(n,m,t,(o.gh||1)*mix(.55,1,o.v)*mix(.75,1,e)*loud(l.z)*others*own/Math.sqrt(Math.max(1,L.length*.4)),len,bus.lead,((l.k%4)-1.5)*.24,.09)}
 /* Lines take turns to answer themselves, four bars at a time, with four plain bars after everyone has had a go. A second strand peels off the line and plays what is added, so it can be seen coming and going */
 const ANS={1:'harmony above',2:'echo',6:'notes in between',5:'harmony below'},RISE={1:2,2:1.6,6:.9,5:-3};
 const phase=(l,n)=>{if(!answers||l.role||l.life||n-l.from<64)return 0;const m=L.filter(x=>!x.role),k=Math.floor(n/64);return m[k%(m.length+1)]===l?[1,2,6,5][(Math.floor(k/(m.length+1))+l.id)%4]:0};
 function answer(l,n,t){const ph=phase(l,n);if(!ph)return;const q=mod(n-l.st,l.dur);l.notes.forEach((o,i)=>{const go=(d,g,len)=>sing(l,{...o,d:clamp(d,0,19),len:len||o.len,gh:g},t);
-  if(ph===1&&o.r===q)go(o.d+2,.62);else if(ph===5&&o.r===q)go(o.d>3?o.d-3:o.d+2,.62);else if(ph===2&&mod(o.r+3,l.dur)===q)go(o.d+5,.5,3);
+  if(ph===1&&o.r===q)go(rise(o.d,2),.62);else if(ph===5&&o.r===q)go(rise(o.d,rise(o.d,-3)<0?2:-3),.62);else if(ph===2&&mod(o.r+3,l.dur)===q)go(rise(o.d,5),.5,3);
   else if(ph===6&&o.len>=4&&mod(o.r+(o.len>>1),l.dur)===q){const x=l.notes[(i+1)%l.notes.length];go(Math.round((o.d+x.d)/2)+(x.d===o.d?1:0),.6,2)}})}
 function tick(t,n){if(n%4===0&&dirty){dirty=false;room3()}
   if(pen?.on&&n>pen.last&&(pen.run>=.14||n-pen.last>=16)){strike(n,t);pen.run=Math.min(.1,Math.max(0,pen.run-.14))}
@@ -228,7 +232,7 @@ const ringNear=(x,y)=>{const[a,b]=mid(),d=Math.hypot(x-a,y-b);for(let i=0;i<5;i+
 const ptr={x:0,y:0,px:0,py:0,v:0,down:false},trail=[];
 const X0=()=>W*(W<640?.05:.16),XW=()=>W*(W<640?.9:.68),lowX=i=>X0()+XW()*(i+.12)/4,lowY=m=>H*(.975-.1*lowIdx(m)/(S5().lows.length-1)),lowNear=(x,y)=>{if(!lowOn()||bl<.6||y<H*.82)return-1;for(let i=0;i<4;i++)if(Math.abs(lowX(i)-x)<30&&Math.abs(lowY(chords4()[i][0])-y)<26)return i;return-1};
 function setLow(i,k){const c=chords4().map(q=>q[0]),m=S5().lows[k];if(c[i]===m)return;roots=roots?[...roots]:at('chords').prog.map(q=>q[0]);roots[i]=m;lowHit[i]=1;const[rt,ch]=carried(m),t=ac.currentTime+.01;if(rings.bass.on)play(at('bass').bass[0],rt,t,.3,.5,bus.bass,0,.08);if(rings.chords.on)ch.forEach((v,j)=>play(at('chords').chords[0],v,t+j*.012,.16,.6,bus.chords,(j-1)*.2,.1))}
-const lowHit=[0,0,0,0];function nextScale(k){sc=k;scShow=2.6;$('scale').value=sc===null?'':sc;for(const l of L)l.fl=.8;if(ac)for(let d=0;d<6;d++)play(at('lead').lead[0],note(d+5),ac.currentTime+.03+d*.085,.22,.3,bus.lead);keep()}
+const lowHit=[0,0,0,0];function nextScale(k){sc=k;scShow=2.6;$('scale').value=sc===null?'':sc;for(const l of L)l.fl=.8;if(ac)for(let d=0,n=S5().set.length;d<=n;d++)play(at('lead').lead[0],note(d+n),ac.currentTime+.03+d*.085,.22,.3,bus.lead);keep()}
 const spot=(x,y)=>lightAt().find(q=>Math.hypot(q[0]-x,q[1]-y)<30);
 function hit(x,y,far){let b=far,h=null;for(const l of L)for(let i=1;i<l.pts.length;i++){const a=l.pts[i-1],c=l.pts[i],ax=a.x*W,ay=a.y*H,dx=c.x*W-ax,dy=c.y*H-ay,u=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)),d=Math.hypot(ax+dx*u-x,ay+dy*u-y);if(d<b){b=d;h=l}}return h}
 let vb=null;const VH=()=>Math.min(170,H*.3),bloom=(o,x,y)=>{vb=vb&&vb.o===o?null:{o,x:clamp(x+58,40,W-(o.pts&&W>640?230:50)),y:clamp(y,VH()/2+26,H-VH()/2-26),a:0}},volAt=z=>[vb.x+16*Math.sin(z*Math.PI)-8,vb.y+VH()*(.5-z)],onVol=()=>vb&&Math.abs(ptr.x-vb.x)<26&&Math.abs(ptr.y-vb.y)<VH()/2+18,mixing=()=>drag&&drag.k==='vol';
@@ -243,7 +247,7 @@ function move(){const dx=ptr.x-ptr.px,dy=ptr.y-ptr.py,d=Math.hypot(dx,dy),n=perf
   if(drag){drag.moved+=d;const[x,y]=mid(),r=R();if(drag.k==='vol'){vb.o.z=clamp(drag.z-(ptr.y-drag.y)/VH());return}if(drag.k==='name'){if(drag.moved>8){drag=null;draw()}return}if(drag.k==='low'){if(drag.moved>5)setLow(drag.i,clamp(drag.n+Math.round((drag.y-ptr.y)/11),0,S5().lows.length-1));return}if(drag.k==='all'&&drag.moved<6)return;if(drag.k==='dot'){if(drag.moved>8){drag=null;draw()}return}if(drag.k==='all'){const q=Math.hypot(ptr.x-x,ptr.y-y)/r/.4;pull.r=Math.min(1,q);if(q>.04)pull.a=Math.atan2(ptr.y-y,ptr.x-x);steer()}return}
   if(grab){grab.moved+=d;grab.l.ox=ptr.x-grab.x;grab.l.oy=ptr.y-grab.y;return}
   if(!pen)return;pen.moved+=d;pen.run+=d/Math.min(W,H);pen.v+=(ptr.v-pen.v)*.25;pen.pts.push({x:ptr.x/W,y:ptr.y/H,t:pos()-pen.at});if(!pen.on&&pen.moved>9){pen.on=true;strike(Math.round(pos()),ac.currentTime+.004);pen.run=0}if(pen.on&&step-pen.notes[0].s>62)up()}
-function up(){if(drag){const k=drag.k;if(k==='dot')flip(drag.o);if(k==='name'){pull.a=drag.a;pull.r=Math.max(.6,pull.r);steer()}if(k==='all'&&drag.moved<6)nextScale(((sc??own5())+1)%5);if(k==='low'&&drag.moved<=5)bloom(rings[rings.bass.on?'bass':'chords'],ptr.x,ptr.y);drag=null;keep();return}
+function up(){if(drag){const k=drag.k;if(k==='dot')flip(drag.o);if(k==='name'){pull.a=drag.a;pull.r=Math.max(.6,pull.r);steer()}if(k==='all'&&drag.moved<6)nextScale(((sc??own5())+1)%SCALES.length);if(k==='low'&&drag.moved<=5)bloom(rings[rings.bass.on?'bass':'chords'],ptr.x,ptr.y);drag=null;keep();return}
   if(grab){const{l,moved}=grab,n=performance.now(),t=trail.filter(q=>n-q[0]<110);grab=null;if(moved<6){lifted=lifted===l?null:l;vb=null;if(lifted)bloom(l,ptr.x,ptr.y);l.ox=l.oy=0;chips();return}
     let vx=0,vy=0;if(t.length>1){const dt=Math.max(.03,(n-t[0][0])/1000);vx=(ptr.x-t[0][1])/dt;vy=(ptr.y-t[0][2])/dt}
     if(Math.hypot(vx,vy)>Math.min(W,H)*.9){l.vx=vx;l.vy=vy;l.life=1;L=L.filter(o=>o!==l);if(lifted===l)lifted=null;gone.push(l);chips();keep();return}
