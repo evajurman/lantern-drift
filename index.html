@@ -68,7 +68,7 @@ dialog footer{color:var(--dim)}
 <footer><span id="ver"></span><button id="check">Check for updates</button></footer></dialog>
 </div>
 <script>{
-const BUILD=20261229.2; // goes up with every release, together with build.txt
+const BUILD=20261229.3; // goes up with every release, together with build.txt
 const $=i=>document.getElementById(i),app=$('app'),cv=$('gl');
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const FLOWS=['Bloom','Whirlpool','Twin eddies','Ripple glass','Slow fall','Silk','Pinwheel','Undertow'];
@@ -115,8 +115,9 @@ function hush(){if(!song)return;const o=song;song=null;o.gain.cancelScheduledVal
 /* ---------- make music: lines drawn in the air become the figure ----------
    Pinch the air and draw: height is pitch, and the way the hand moves is the rhythm. Let go and the line loops at its own length, as six real strands of the sculpture.
    Pinch a line to hold it: put it somewhere else (up and down shifts its notes), size it with both hands, or flick it away. A quick pinch spotlights it, and that is where a line is worked on: a volume light blooms beside it, its notes can be moved one by one, and holding it while twisting a wrist turns through its sounds (right hand) or its speeds (left hand).
-   The light in the middle is the style. Pull it toward a name: which way is who plays, how far is how hard. The three lights below are drums, bass and chords. A quick pinch steps through three patterns and off, and holding one while moving up or down is its volume.
-   Nothing plays that was not put there, and everything that plays can be seen: the three parts are rings of dots around the middle, once around for a bar. */
+   The light in the middle is the style. Pull it toward a name: which way is who plays, how far is how hard. A quick pinch is the next scale. The three lights at the lower left are drums, bass and chords. A quick pinch steps through three patterns and off, and holding one while moving up or down is its volume.
+   The low line under the rings is the bass: four notes, one for each time around, and each brings its chord along. A quick pinch on a ring opens that part, flat and wide, so its dots can be changed.
+   Everything that plays can be seen: the three parts are rings of dots that turn in space around the middle, once around for a bar, and when a line answers itself a second strand peels off it and plays what is added. */
 const jamOn=()=>playing&&!mic&&!cast&&!linkWant,jamNow=()=>ac.currentTime;
 /* Every instrument is worked out once per few notes, off to the side, then played back like a sample: any sound costs the same to play, and all of them can be matched in loudness. Runs in a worker. */
 function instruments(SR){
@@ -236,43 +237,77 @@ function open(){ // called every time the music starts: its own outputs, and an 
   cache.room||=(()=>{const n=ac.sampleRate*2.6|0,ir=ac.createBuffer(2,n,ac.sampleRate);for(let ch=0;ch<2;ch++){const x=ir.getChannelData(ch);let l=0;for(let i=0;i<n;i++){const t=i/n;l+=((Math.random()*2-1)-l)*(.6*(1-t)+.05);x[i]=l*Math.exp(-t*6)*Math.min(1,i/700)}}return ir})();
   const room=ac.createConvolver(),d=ac.createDelay(2),fb=mk(.38),f=ac.createBiquadFilter();room.buffer=cache.room;bus.room=mk(.3,room);room.connect(lp);f.frequency.value=2600;bus.echo=mk(0,d);d.connect(f);f.connect(fb);fb.connect(d);f.connect(lp);bus.delay=d;bus.pump=mk(1,lp);
   for(const[k,v,wet,e,to]of[['drums',.62,.25,0,lp],['bass',.62,.04,0,bus.pump],['chords',.72,.6,.25,bus.pump],['lead',.82,.8,1,lp]]){const b=mk(v,to);b.connect(mk(wet,bus.room));if(e)b.connect(mk(e,bus.echo));bus[k]=b}
-  L=[];gone=[];solo=null;vb=null;pens.clear();acts.clear();sure={};held=[];for(const k of PARTS)Object.assign(rings[k],{v:0,z:.62});strike3.fill(0);steer(-Math.PI/2+TAU*4/8,.55);heard=P.s;retone()}
+  L=[];gone=[];solo=null;vb=null;pens.clear();acts.clear();sure={};held=[];for(const k of PARTS)Object.assign(rings[k],{v:0,z:.62,own:null});sc=null;roots=null;part1=null;opened=0;strike3.fill(0);steer(-Math.PI/2+TAU*4/8,.55);heard=P.s;retone()}
 /* ---------- the style: which way the middle light leans, and how far ---------- */
 const P={s:4,e:.5,a:0,r:.55},PR=.55;let heard=4;const lightAt=()=>[Math.cos(P.a)*P.r*PR,-Math.sin(P.a)*P.r*PR,0];
 function steer(a,rad){P.a=a;P.r=clamp(rad);const s=P.s;if(P.r>.12)P.s=mod(Math.round((a+Math.PI/2)/TAU*8),8);feel=P.e=clamp((P.r-.12)/.85);if(P.s!==s)lookup=0;lay();if(bus)retone()}
 let lookup=0;function arrive(dt){if((lookup-=dt)>0)return;lookup=.12;const q=acts.size?[...acts.values()].find(a=>a.kind==='core'):0;if(P.s===heard){if(!q)ask(stocks[heard]);return}if(!q||performance.now()-(q.since||0)>220)ask(stocks[P.s]);if(stocks[P.s].every(k=>cache[k])){heard=P.s;lay();retone();if(!L.length)[7,9,11].forEach((d,i)=>blow(ST[heard].lead[0],note(d),jamNow()+.02+i*.13,.3,.5,bus.lead))}} // the old style plays on until the new one's sounds are made
 function retone(){const c=ST[heard],t=jamNow(),go=(p,v,k=.15)=>p.setTargetAtTime(v,t,k);U=15/mix(c.bpm[0],c.bpm[1],P.e);go(bus.room.gain,c.room);go(bus.echo.gain,c.echo);go(bus.delay.delayTime,Math.min(1.9,U*3),.3);go(bus.tone.frequency,c.lp?mix(c.lp,7000,P.e):17000)}
-const noteIn=(c,d)=>50+12*Math.floor(d/5)+c[mod(d,5)],note=d=>noteIn(ST[heard].scale,d),hard=()=>clamp((feel-.55)/.45);
+/* five-note scales on D. `low` is what the bass may land on, and `chords` what each of those notes brings with it, by pitch (0 is C) */
+const SCALES=[
+ {n:'Major pentatonic',set:MAJ,low:[2,4,6,7,9,11],chords:{2:[54,57,62],4:[55,59,64],6:[54,57,61],7:[55,59,62],9:[52,57,61],11:[54,59,62]}},
+ {n:'Minor pentatonic',set:MIN,low:[2,4,5,7,9,10],chords:{2:[53,57,62],4:[55,58,62],5:[53,57,60],7:[55,58,62],9:[52,57,60],10:[53,58,62]}},
+ {n:'Egyptian',set:[0,2,5,7,10],low:[2,4,5,7,9,0],chords:{2:[55,57,62],4:[52,55,62],5:[53,57,60],7:[55,60,62],9:[52,55,60],0:[55,60,64]}},
+ {n:'Hirajoshi',set:[0,2,3,7,8],low:[2,4,5,7,9,10],chords:{2:[53,57,62],4:[55,58,62],5:[53,57,60],7:[55,58,62],9:[52,57,62],10:[53,58,62]}},
+ {n:'Insen',set:[0,1,5,7,10],low:[2,3,5,7,9,0],chords:{2:[55,57,62],3:[55,58,63],5:[53,57,60],7:[55,58,62],9:[55,57,60],0:[55,60,63]}}];
+for(const c of SCALES){c.lows=[];for(let m=33;m<49;m++)if(c.low.includes(m%12))c.lows.push(m)}
+let sc=null,roots=null,scShow=0; // null: the style's own scale, and its own four bass notes
+const own5=()=>ST[heard].scale[1]===2?0:1,S5=()=>SCALES[sc??own5()],lowIdx=m=>{const w=S5().lows;let b=0;w.forEach((v,i)=>{if(Math.abs(v-m)<Math.abs(w[b]-m))b=i});return b};
+const carried=m=>{const st=ST[heard].prog.find(c=>c[0]===m);if(sc===null&&st)return st;const c=S5(),q=c.lows[lowIdx(m)];return[q,c.chords[q%12]]},chords4=()=>(roots||ST[heard].prog.map(c=>c[0])).map(carried);
+const chordName=([root,c])=>{const has=k=>c.some(m=>mod(m-root,12)===k);return['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'][mod(root,12)]+(has(3)&&!has(4)?'m':has(4)?'':'sus')};
+// a line that plays bass takes over: the chords follow whichever of its notes sounded last
+const leader=()=>L.find(l=>l.tune===5&&l.notes.length),bassOf=d=>{let m=note(d)-24;while(m<33)m+=12;while(m>57)m-=12;return m};
+const chordAt=n=>{const l=leader();if(!l)return chords4()[chordNow(n)];const q=mod(n-l.st,l.dur);let o=l.notes.at(-1);for(const x of l.notes)if(x.r<=q)o=x;let m=bassOf(clamp(o.d+(l.shift||0),0,18));while(m>48)m-=12;return carried(m)};
+function nextScale(){sc=((sc??own5())+1)%5;scShow=2.6;sure.scale=true;for(const l of L)l.fl=.8;for(let d=0;d<6;d++)blow(ST[heard].lead[0],note(d+5),jamNow()+.02+d*.085,.2,.3,bus.lead);if(!xr)say(S5().n)}
+const LX=-1.05,LW=2.55,lowOn=()=>(rings.bass.v||rings.chords.v)&&!leader()&&!part1,lowAt=(i,m)=>[LX+LW*(i+.12)/4,-1.33+.27*lowIdx(m)/(S5().lows.length-1),.1],lowHit=[0,0,0,0];
+function setLow(i,k){const m=S5().lows[k];if(chords4()[i][0]===m)return;roots=roots?[...roots]:ST[heard].prog.map(q=>q[0]);roots[i]=m;lowHit[i]=1;sure.low=true;const[rt,ch]=carried(m),t=jamNow()+.01;if(rings.bass.v)blow(ST[heard].bass[0],rt,t,.3,.5,bus.bass,0,.08);if(rings.chords.v)ch.forEach((v,j)=>blow(ST[heard].chords[0],v,t+j*.012,.15,.6,bus.chords,(j-1)*.2,.1))}
+const noteIn=(c,d)=>50+12*Math.floor(d/5)+c[mod(d,5)],note=d=>noteIn(S5().set,d),hard=()=>clamp((feel-.55)/.45);
 /* ---------- drums, bass and chords: only what is on their rings ---------- */
-const PARTS=['drums','bass','chords'],PN=['Drums','Bass','Chords'],LANE=['drums','drums','drums','bass','chords'],RR=[.68,.77,.86,.97,1.08],rings={drums:{v:0,z:.62},bass:{v:0,z:.62},chords:{v:0,z:.62}},dots=[0,1,2,3,4].map(()=>Array(16).fill(0)),lastHit=dots.map(()=>Array(16).fill(-9));let held=[];
-const loud=z=>.22*10**(z*1.05),digit=c=>c>='1'&&c<='9'?+c/9:0,partAt=i=>[(i-1)*.98,i===1?-1.29:-.98,.1],mixing=()=>[...acts.values()].some(a=>a.kind==='vol');
-function lay(){const st=ST[heard],e=P.e;PARTS.forEach((k,j)=>{const w=rings[k].v;if(!w)return;const M=MORE[heard][j][w-2];
+const PARTS=['drums','bass','chords'],PN=['Drums','Bass','Chords'],LANE=['drums','drums','drums','bass','chords'],RR=[.44,.5,.56,.74,.93],WIDE=[.72,1.02,1.32,1.1,1.1],MINE=['Your drums','Your bass','Your chords'],partName=i=>rings[PARTS[i]].v===4?MINE[i]:`${PN[i]} ${rings[PARTS[i]].v}`,rings={drums:{v:0,z:.62},bass:{v:0,z:.62},chords:{v:0,z:.62}},dots=[0,1,2,3,4].map(()=>Array(16).fill(0)),lastHit=dots.map(()=>Array(16).fill(-9));let held=[],part1=null,opened=0;
+/* Each ring turns about an axis that lies in its own plane, while that axis slowly goes around. Drums go around in four bars, bass in six, chords in eight. They lie flat (`calm`) while a hand is near or a part is open */
+const spin=[0,0,0,0,0],axis=[.3,.3,.3,1.4,2.5],BARS=[4,4,4,6,8],still=matchMedia('(prefers-reduced-motion: reduce)');let calm=1,nearAt=-9e9;
+function turnRings(dt){const flat=still.matches||part1||performance.now()-nearAt<1500;calm+=((flat?1:0)-calm)*Math.min(1,dt*(flat?8:1.6));opened+=((part1?1:0)-opened)*Math.min(1,dt*8);
+  for(let i=0;i<5;i++){const v=TAU/(BARS[i]*16*U);if(flat){const home=Math.round(spin[i]/TAU)*TAU;spin[i]+=(home-spin[i])*Math.min(1,dt*8)}else{spin[i]+=dt*v*(1-calm);axis[i]+=dt*v*.31*(1-calm)}}}
+let shown=null;const radius=i=>LANE[i]===shown?mix(RR[i],WIDE[i],opened):RR[i],inSpace=(i,a,d)=>{const th=spin[i]-(i<3?i*.22*(1-calm):0),f=axis[i],u=Math.cos(a)*d,w=-Math.sin(a)*d,cx=Math.cos(f),cy=Math.sin(f),al=u*cx+w*cy,off=-u*cy+w*cx,o2=off*Math.cos(th);return[al*cx-o2*cy,al*cy+o2*cx,off*Math.sin(th),1]};
+const dotAt=(i,q)=>{const v=rings[LANE[i]].v?dots[i][q]:0,up=(i===3?({r:-.035,3:-.01,5:.015,8:.04})[v]||0:v==='N'||v==='n'?.06:0)*(LANE[i]===shown?1+opened:1);return inSpace(i,-Math.PI/2+q/16*TAU,radius(i)+up)};
+const dotNear=p=>{let b=null;if(part1&&opened>.7)for(let i=0;i<5;i++)if(LANE[i]===part1)for(let q=0;q<16;q++){const d=far(dotAt(i,q),p);if(d<.2&&(!b||d<b.d))b={i,q,d}}return b};
+const ringNear=p=>{if(part1||solo||calm<.8||Math.abs(p[2])>.4)return null;const d=Math.hypot(p[0],p[1]);let b=null,e=.085;for(let i=0;i<5;i++){const x=Math.abs(d-RR[i]);if(rings[LANE[i]].v&&x<e){e=x;b=LANE[i]}}return b};
+function openPart(k){part1=k;if(k){shown=k;solo=null;vb=null;sure.opened=true}click3(k?90:78,.25);if(!xr)say(k?{drums:'Drums: the inner ring is the kick, then snare, then cymbals. Click a dot to add or remove a hit. Click empty space to go back.',bass:'Bass: click a dot for a low note, and again to step it up, then remove it. Click empty space to go back.',chords:'Chords: click a dot for a long chord, again for a short one, again for a second chord, again to remove it. Click empty space to go back.'}[k]:'')}
+function flip({i,q}){const k=LANE[i],R=rings[k],v=dots[i][q];dots[i][q]=i<3?(v?0:.8):i===3?({0:'r',r:'3',3:'5',5:'8',8:0})[v]:!v?'X':v==='X'?'x':v==='x'?'N':0;R.own=dots.map(d=>[...d]);R.v=4;lastHit[i][q]=jamNow();sure.dot=true;click3(dots[i][q]?88:76,.2);if(k==='chords'&&!dots[i][q])quiet3()}
+const loud=z=>.22*10**(z*1.05),digit=c=>c>='1'&&c<='9'?+c/9:0,partAt=i=>[[-1.45,-.5,.1],[-1.57,-.87,.1],[-1.45,-1.24,.1]][i],mixing=()=>[...acts.values()].some(a=>a.kind==='vol');
+function lay(){const st=ST[heard],e=P.e;PARTS.forEach((k,j)=>{const w=rings[k].v;if(!w)return;if(w===4){LANE.forEach((n,i)=>{if(n===k)dots[i]=[...rings[k].own[i]]});return}const M=MORE[heard][j][w-2];
   if(!j)for(let i=0;i<3;i++){const d=st.drums[i];for(let q=0;q<16;q++){const v=M?Math.min(1,digit(M[i][q])*mix(.5,1.05,e)):mix(digit(d[1][q]),digit(d[2][q]),e);dots[i][q]=v>.24?v:0}}
   else{const row=M||(j===1?st.bass[e>.45?2:1]:st.chords[e>.45?3:2]),n=j===1?3:4;for(let q=0;q<16;q++)dots[n][q]=row[q]==='.'?0:j===1&&row[q]==='X'?'r':row[q]}})}
 const gap=(n,q)=>{let l=1;while(l<16&&!dots[n][(q+l)%16])l++;return l};
 // the chord that is sounding: a raised dot switches to a second chord partway round, and the bass goes with it
 function chordNow(n){const q=mod(n,16),b=mod(Math.floor(n/16),4);if(rings.chords.v)for(let i=q;i>=0;i--){const v=dots[4][i];if(v)return v==='N'||v==='n'?(b+2)%4:b}return b}
 function quiet3(){for(const a of held)a?.gain.setTargetAtTime(0,jamNow(),.05);held=[]}
-function group(t,n){const q=mod(n,16),st=ST[heard],e=P.e,lift=solo&&!mixing()?.3:1,[root,ch]=st.prog[chordNow(n)],lit=i=>fx.push({t,i,q});
-  if(rings.drums.v){const G=loud(rings.drums.z)*1.45;for(let i=0;i<3;i++){const v=dots[i][q];if(!v)continue;lit(i);const[d,,,g]=st.drums[i];blow(d,undefined,t,v*mix(.6,1,e)*Math.max(.4,g)*1.15*lift*G,0,bus.drums,i===2?.25:0)}
+function group(t,n){const q=mod(n,16),st=ST[heard],e=P.e,lift=solo&&!mixing()?.3:1,near=k=>part1&&part1!==k?.55:1,[root,ch]=chordAt(n),lit=i=>fx.push({t,i,q});
+  if(rings.drums.v){const G=loud(rings.drums.z)*1.45*near('drums');for(let i=0;i<3;i++){const v=dots[i][q];if(!v)continue;lit(i);const[d,,,g]=st.drums[i];blow(d,undefined,t,v*mix(.6,1,e)*Math.max(.4,g)*1.15*lift*G,0,bus.drums,i===2?.25:0)}
     if(dots[0][q]&&st.pump){bus.pump.gain.cancelScheduledValues(t);bus.pump.gain.setValueAtTime(1-.6*e,t);bus.pump.gain.linearRampToValueAtTime(1,t+U*3.4)}}
-  if(rings.bass.v&&dots[3][q]){const c=dots[3][q],m=root+(c==='3'?(ch.some(k=>mod(k-root,12)===3)?3:4):c==='5'?7:c==='8'?12:0);lit(3);blow(st.bass[0],m,t,mix(.62,1,e)*lift*loud(rings.bass.z)*1.45,Math.min(15,gap(3,q)*.92)*U,bus.bass,0,.05)}
-  if(rings.chords.v&&dots[4][q]){const name=st.chords[e>.45?1:0],c=dots[4][q],v=mix(.5,.85,e)*lift*loud(rings.chords.z)*1.45;lit(4);
+  if(rings.bass.v&&dots[3][q]){const c=dots[3][q],m=root+(c==='3'?(ch.some(k=>mod(k-root,12)===3)?3:4):c==='5'?7:c==='8'?12:0);lit(3);blow(st.bass[0],m,t,mix(.62,1,e)*lift*near('bass')*loud(rings.bass.z)*1.45,Math.min(15,gap(3,q)*.92)*U,bus.bass,0,.05)}
+  if(rings.chords.v&&dots[4][q]){const name=st.chords[e>.45?1:0],c=dots[4][q],v=mix(.5,.85,e)*lift*near('chords')*loud(rings.chords.z)*1.45;lit(4);
     if(c==='a')blow(name,ch[Math.floor(n/2)%4],t,v*.6,U*1.6,bus.chords,.2,.03);else if(c==='m'&&name==='power')blow('mute',root,t,v*1.1,U*1.4,bus.chords,0,.02);
     else{for(const a of held)a?.gain.setTargetAtTime(0,t,.04);held=[];const long=c==='X'||c==='N',len=long?Math.min(16-q,gap(4,q))*U*.97:U*(name==='stacc'||name==='stab'?2:3),strum=name==='guitar'?.016:name==='clean'?.007:0;
       if(name==='power')held.push(blow('power',root,t,v*1.25,len,bus.chords,-.15,.03));else ch.forEach((m,i)=>held.push(blow(name,m,t+i*strum,v*.5,len,bus.chords,(i-1.5)*.22,long?.12:.05)))}}}
 /* ---------- a line: one of the style's five sounds, or any of the three parts ---------- */
 const ROLE=['Bass','Chords','Drums'],LOOK=[0,2,1,3,4,5,1,4],TUNES=8,nameOf=(l,s=P.s)=>l.tune>4?ROLE[l.tune-5]:SAY[ST[s].lead[l.tune]],freeTune=()=>{for(let i=0;i<5;i++)if(!L.some(l=>l.tune===i))return i;return L.length%5},topOf=()=>18;
-function sound(l,o,t,v,d=o.d){if(!bus)return;d=clamp(d+(l.shift||0),0,18);const st=ST[heard],e=P.e,on=solo&&L.includes(solo)&&!mixing(),g=loud(l.z??.62)*(on?l===solo?1.3:.3:1)*mix(.6,1,v),len=Math.max(1.5,Math.min(16,o.len||3))*U;
+function sound(l,o,t,v,d=o.d){if(!bus)return;d=clamp(d+(l.shift||0),0,18);const st=ST[heard],e=P.e,on=solo&&L.includes(solo)&&!mixing(),g=(o.gh||1)*(part1?.5:1)*loud(l.z??.62)*(on?l===solo?1.3:.3:1)*mix(.6,1,v),len=Math.max(1.5,Math.min(16,o.len||3))*U;
   if(l.tune===7){const i=d<6?0:d<12?1:2,q=st.drums[i];blow(q[0],undefined,t,Math.max(.5,q[3])*g*1.45,0,bus.drums,i===2?.2:0)}
-  else if(l.tune===5){let m=note(d)-24;while(m<33)m+=12;while(m>57)m-=12;blow(st.bass[0],m,t,g*1.3,len*.95,bus.bass,0,.05)}
+  else if(l.tune===5){const m=bassOf(d);blow(st.bass[0],m,t,g*1.3,len*.95,bus.bass,0,.05)}
   else if(l.tune===6){const n=st.chords[e>.45?1:0];if(n==='power'){let m=note(d);while(m>50)m-=12;blow(n,m,t,g*1.35,len,bus.chords,0,.04)}else[0,2,4].forEach((k,i)=>blow(n,note(d+k)-(d>8?12:0),t+i*(n==='guitar'?.014:0),g*.72,len,bus.chords,(i-1)*.25,.1))}
   else{const n=st.lead[l.tune||0];blow(n,note(d)+(n==='tri'?-12:0),t,g*mix(.75,1,e)/Math.sqrt(Math.max(1,L.length*.4)),Math.min(12*U,len)*1.05,bus.lead,((l.k%4)-1.5)*.24,.09)}}
 /* ---------- playing the lines ---------- */
 const fx=[],flash=(l,t)=>fx.push({t,l}),pos=()=>step-(nextT-jamNow())/U;
+/* Lines take turns to answer themselves, four bars at a time, with four plain bars after everyone has had a go */
+const ANS={1:'harmony above',2:'echo',6:'notes in between',5:'harmony below'},RISE={1:2,2:1.6,6:.9,5:-3};
+const phase=(l,n)=>{if(l.tune>4||l.life||n-l.from<64)return 0;const m=L.filter(x=>x.tune<5),k=Math.floor(n/64);return m[k%(m.length+1)]===l?[1,2,6,5][(Math.floor(k/(m.length+1))+l.id)%4]:0};
+function answer(l,n,t){const ph=phase(l,n);if(!ph)return;const at=x=>mod(Math.floor(x),l.dur)===mod(n-l.st,l.dur);l.notes.forEach((o,i)=>{const go=(d,g,len)=>{sound(l,{...o,len:len||o.len,gh:g},t+(o.r%1)*U,o.v,clamp(d,0,18));fx.push({t,l,gh:1})};
+  if(ph===1&&at(o.r))go(o.d+2,.62);else if(ph===5&&at(o.r))go(o.d>3?o.d-3:o.d+2,.62);else if(ph===2&&at(o.r+3))go(o.d+5,.5,3);
+  else if(ph===6&&o.len>=4&&at(o.r+(o.len>>1))){const x=l.notes[(i+1)%l.notes.length];go(Math.round((o.d+x.d)/2)+(x.d===o.d?1:0),.6,2)}})}
 function tick(t0,n){const t=t0+(n%2?ST[heard].swing*U:0);
   for(const p of pens.values())if(p.on&&n>p.last&&(p.run>=.15||n-p.last>=16)){sing(p,n,t);p.run=Math.min(.1,Math.max(0,p.run-.15))}
-  for(const l of L){if(n<l.from)continue;const len=l.dur,r=mod(n-l.st,len);for(const o of l.notes)if(n>o.at&&mod(Math.floor(o.r),len)===r){const at=t+(o.r%1)*U;sound(l,o,at,o.v);flash(l,at)}}
+  for(const l of L){if(n<l.from)continue;const len=l.dur,r=mod(n-l.st,len);for(const o of l.notes)if(n>o.at&&mod(Math.floor(o.r),len)===r){const at=t+(o.r%1)*U;sound(l,o,at,o.v);flash(l,at)}answer(l,n,t)}
   group(t,n)}
 /* ---------- making, tuning and losing a line. Lengths here are in the figure's own units; `per` is how many of those one real meter of hand movement covers ---------- */
 const TALL=1.5,SL=.95,STEP=TALL/7,deg=y=>clamp(Math.round((y+TALL)/STEP),0,18),stepOf=l=>l.ys||STEP,baseOf=l=>l.y0??-TALL,degOn=(l,y)=>clamp(Math.round((y-baseOf(l))/stepOf(l)),0,topOf(l)),far=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
@@ -310,16 +345,18 @@ function knob(a,h){const l=a.l,w=h.hand==='left'?.47:.38,left=h.hand==='left';le
   dials.push({p:h.p,n:left?4:TUNES,i:left?(l.rate||0)+2:l.tune,t:left?SPEED[(l.rate||0)+2]:nameOf(l),lean:clamp(v/.7,-1,1)});return hit}
 const marks=[];let label=null;
 /* hands: [{key, hand: left or right, twist: how far the wrist has turned, clockwise as its owner sees it, p: where the pinch is, tip: the fingertip, v: speed vector, down, w: the same place in the room}] */
-const seen=new Map(),continueAt=(s,h)=>{s.was=h.down};
+const seen=new Map(),continueAt=(s,h)=>{s.was=h.down},partNear=(p,per)=>{let b=0,e=.028*per;PARTS.forEach((k,i)=>{const d=far(p,partAt(i));if(d<e){e=d;b=i+1}});return b},lowNear=(p,per)=>{let b=0,e=.03*per;if(lowOn())chords4().forEach((c,i)=>{const d=far(p,lowAt(i,c[0]));if(d<e){e=d;b=i+1}});return b};
 function play(dt,hands,per){marks.length=0;dials.length=0;label=null;if(solo&&!L.includes(solo))solo=null;if(vb&&vb.l!==solo)vb=null;let nearCore=false;const now=performance.now();
   for(const h of hands){let s=seen.get(h.key);if(!s)seen.set(h.key,s={p:h.p,trail:[],was:false});const q=1-Math.exp(-dt*24);s.p=s.p.map((v,i)=>v+(h.p[i]-v)*q);s.trail.push([now,...h.p]);while(s.trail.length>2&&now-s.trail[0][0]>200)s.trail.shift();h.s=s;s.at=now;
     let best=0,first=true;s.vel=[0,0,0];s.now=0;for(let i=s.trail.length-1;i>0;i--){const b=s.trail[i];let j=i-1;while(j>0&&b[0]-s.trail[j][0]<45)j--;const a=s.trail[j],d=(b[0]-a[0])/1000;if(d<.02)continue;const v=[(b[1]-a[1])/d,(b[2]-a[2])/d,(b[3]-a[3])/d],m=Math.hypot(...v);if(first){first=false;s.now=m/per}if(m>best){best=m;s.vel=v}}}
   // what each pinch does is settled the moment it starts: the middle, then a line, then empty air
   for(const h of hands){const s=h.s,a=acts.get(h.key);
-    if(h.down&&!s.was&&!a){const other=[...acts].find(([k])=>k!==h.key),o=other?.[1];s.p=h.p;const lit=s.lit&&now-s.lit.t<280&&(s.lit.vol?vb?far(h.p,beadOf()):9e9:s.lit.part?far(h.p,partAt(s.lit.part-1)):s.lit.core?far(h.p,lightAt()):s.lit.n?far(s.lit.p,h.p):nearest(s.lit.l,h.p).d)<(s.lit.n?.045:.075)*per?s.lit:null; // whatever was glowing as the fingers closed is what they get
-      const vol=vb&&(lit?lit.vol:far(h.p,beadOf())<.035*per),part=lit?lit.part:1+PARTS.findIndex((k,i)=>far(h.p,partAt(i))<.035*per);
+    if(h.down&&!s.was&&!a){const other=[...acts].find(([k])=>k!==h.key),o=other?.[1];s.p=h.p;const lit=s.lit&&now-s.lit.t<280&&(s.lit.vol?vb?far(h.p,beadOf()):9e9:s.lit.part?far(h.p,partAt(s.lit.part-1)):s.lit.dot?far(h.p,dotAt(s.lit.dot.i,s.lit.dot.q)):s.lit.ring?0:s.lit.low?far(h.p,lowAt(s.lit.low-1,chords4()[s.lit.low-1][0])):s.lit.core?far(h.p,lightAt()):s.lit.n?far(s.lit.p,h.p):nearest(s.lit.l,h.p).d)<(s.lit.n?.045:.075)*per?s.lit:null; // whatever was glowing as the fingers closed is what they get
+      const vol=vb&&(lit?lit.vol:far(h.p,beadOf())<.035*per),part=lit?lit.part:partNear(h.p,per),low=lit?lit.low:lowNear(h.p,per),dot=lit?lit.dot:dotNear(h.p);
       if(vol){acts.set(h.key,{kind:'vol',l:vb.l,p:h.p,z:vb.l.z});continueAt(s,h);continue}
       if(part){acts.set(h.key,{kind:'part',i:part-1,p:h.p,z:rings[PARTS[part-1]].z,t:now});continueAt(s,h);continue}
+      if(low&&lowOn()){acts.set(h.key,{kind:'low',i:low-1,p:h.p,n:lowIdx(chords4()[low-1][0]),t:now});lowHit[low-1]=1;continueAt(s,h);continue}
+      if(part1){acts.set(h.key,{kind:'dot',dot,p:h.p,t:now});continueAt(s,h);continue}
       const held=o?.kind==='line'&&o.l!==solo?nearest(o.l,h.tip||h.p):null;
       if(held&&held.d<.075*per){const f=hands.find(g=>g.key===other[0]),gap=f?far(f.p,h.p):0;if(held.d<.045*per&&gap>.05*per){const l=o.l;l.off=[0,0,0];l.shift=0;acts.set(h.key,{kind:'stretch',l,first:other[0],gap,size:l.size||1,ys:stepOf(l),y0:baseOf(l),pts:l.pts.map(q=>q.p),c:f.p.map((v,i)=>(v+h.p[i])/2)});o.pulled=true;l.fl=1}}// both hands on one line: pull it
       else if((lit?lit.core:far(h.p,lightAt())<.04*per)&&o?.kind!=='core')acts.set(h.key,{kind:'core',p:h.p,c:lightAt(),t:now,live:false,since:now});
@@ -327,6 +364,7 @@ function play(dt,hands,per){marks.length=0;dials.length=0;label=null;if(solo&&!L
         const c=lit?.l&&L.includes(lit.l)?nearest(lit.l,h.p):closest(h.p,.028*per);
         if(c&&!(o?.kind==='line'&&o.l===c.l&&c.l!==solo)){acts.set(h.key,{kind:'line',l:c.l,c:c.c,p:h.p,moved:0,t:now,tw:h.twist||0});c.l.fl=.6;sound(c.l,{...c.l.notes[0],len:3},jamNow()+.004,.35)}
         else if(o?.kind==='draw'&&now-o.t<400&&o.pen.moved<.05){pens.delete(o.pen.key);o.kind='carry';acts.set(h.key,{kind:'carry'})} // both hands pinched at once: move or resize the whole thing
+        else if(!o&&(lit?.ring||!lit&&ringNear(h.p)))acts.set(h.key,{kind:'ring',k:lit?.ring||ringNear(h.p),p:h.p,t:now});
         else{const pen={key:h.key,k:freeSlot(),pts:[{t:pos(),p:h.p}],notes:[],moved:0,run:0,v:0,fl:0,off:[0,0,0],last:-1};pen.tune=freeTune();pens.set(h.key,pen);acts.set(h.key,{kind:'draw',pen,t:now})}}}
     s.was=h.down}
   for(const[key,a]of[...acts]){const h=hands.find(h=>h.key===key);if(!h){a.lost=(a.lost||0)+dt;if(a.lost>.35){if(a.kind==='draw')close(a.pen);acts.delete(key);const s=seen.get(key);if(s)s.was=true}continue}a.lost=0;const s=h.s;
@@ -334,12 +372,16 @@ function play(dt,hands,per){marks.length=0;dials.length=0;label=null;if(solo&&!L
     else if(a.kind==='stretch'){const f=hands.find(g=>g.key===a.first),l=a.l;if(!h.down||!f||!f.down||!L.includes(l)){acts.delete(key);acts.delete(a.first);l.off=[0,0,0];l.shift=0;sure.stretched=true;continue}stretch(a,far(f.p,h.p)/a.gap);l.hot=1;for(const p of[h.p,f.p])marks.push({p,r:.013,g:1.5});label={p:f.p.map((v,i)=>(v+h.p[i])/2),t:l.size>a.size*1.04?'bigger':l.size<a.size*.96?'smaller':'pull'}}
     else if(a.kind==='note'){if(!L.includes(a.l)){acts.delete(key);continue}if(now-a.t<140){a.p=h.p;a.tw=h.twist||0}else if(a.moved<.012&&knob(a,h)){a.l.pts.forEach((q,i)=>q.p[1]=a.y[i]);a.n.d=a.d;a.kind='line';a.c=beadAt(a.l,a.n).c;a.turned=true;continue}const dy=h.p[1]-a.p[1];a.moved=Math.max(a.moved,Math.abs(dy)/per);const live=a.moved>.012,d=live?pull(a,dy):a.d,b=beadAt(a.l,a.n).p,away=now-a.t>140?nearest(a.l,h.p).d/per:0,off=away>.055||(away>.03&&!h.down&&Math.hypot(...s.vel)/per>.9);marks.push({p:away>.03?h.p:b,r:away>.055?.01:.016,g:1.8});if(away>.055)label={p:h.p,t:'let go to remove'};else if(live)label={p:b,t:'move the note'};
       if(off&&!h.down){acts.delete(key);a.l.pts.forEach((q,i)=>q.p[1]=a.y[i]);a.n.d=a.d;drop(a.l,a.n);continue}a.l.hot=1;if(!h.down){acts.delete(key);const l=a.l;l.pts.forEach((q,i)=>q.p[1]=a.y[i]+a.w[i]*(d-a.d)*stepOf(l));a.n.d=d;measure(l);if(d!==a.d)sure.edited=true;else if(now-a.t<400)spot(l,b)}}
-    else if(a.kind==='core'){nearCore=true;bloom=Math.max(bloom,.3);if(now-a.t<140&&!a.live)a.p=h.p;else if(!a.live&&far(h.p,a.p)>.012*per)a.live=true; // pull it toward a name
+    else if(a.kind==='core'){nearCore=true;if(a.live||now-a.t>260)bloom=Math.max(bloom,.3);if(now-a.t<140&&!a.live)a.p=h.p;else if(!a.live&&far(h.p,a.p)>.012*per)a.live=true; // pull it toward a name
       if(a.live){const x=a.c[0]+h.p[0]-a.p[0],y=a.c[1]+h.p[1]-a.p[1],q=Math.hypot(x,y)/PR,was=P.s;steer(q>.05?Math.atan2(-y,x):P.a,q);if(P.s!==was){a.since=now;sure.core=true;click3(92,.16);if(!xr)say(ST[P.s].n)}}
-      if(!h.down){if(!a.live)bloom=2.4;acts.delete(key);lookup=0}}
+      if(!h.down){if(!a.live&&now-a.t<450){bloom=0;nextScale()}acts.delete(key);lookup=0}}
+    else if(a.kind==='low'){lowHit[a.i]=Math.max(lowHit[a.i],.5);if(now-a.t<120)a.p=h.p;else setLow(a.i,clamp(a.n+Math.round((h.p[1]-a.p[1])/(.011*per)),0,S5().lows.length-1));if(!h.down)acts.delete(key)}
+    else if(a.kind==='dot'){if(a.dot)marks.push({p:dotAt(a.dot.i,a.dot.q),r:.014,g:1.8});if(!h.down){acts.delete(key);if(a.dot)flip(a.dot);else if(now-a.t<600){openPart(null);sure.shut=true}}}
+    else if(a.kind==='ring'){nearAt=now;rings[a.k].hot=1;if(now-a.t<120)a.p=h.p;if(h.down&&far(h.p,a.p)>.02*per){acts.delete(key);const pen={key,k:freeSlot(),pts:[{t:pos(),p:a.p}],notes:[],moved:0,run:0,v:0,fl:0,off:[0,0,0],last:-1};pen.tune=freeTune();pens.set(key,pen);acts.set(key,{kind:'draw',pen,t:now-500})} // it was the start of a line after all
+      else if(!h.down){acts.delete(key);openPart(a.k)}}
     else if(a.kind==='vol'){if(!L.includes(a.l)||!vb){acts.delete(key);continue}a.l.z=clamp(a.z+(h.p[1]-a.p[1])/SL);a.l.hot=.6;sure.vol=true;if(!h.down)acts.delete(key)}
     else if(a.kind==='part'){const k=PARTS[a.i],R=rings[k],dy=h.p[1]-a.p[1];if(now-a.t<140&&!a.live)a.p=h.p;else if(!a.live&&R.v&&Math.abs(dy)>(now-a.t>320?.015:.045)*per){a.live=true;a.p=h.p}else if(a.live){R.z=clamp(a.z+dy/SL);sure.partvol=true}a.hold=now-a.t>320;
-      if(!h.down){acts.delete(key);if(!a.live&&now-a.t<750){R.v=(R.v+1)%4;sure.part=true;R.hit=1;if(k==='chords')quiet3();lay();click3(R.v?84+R.v*3:76,.25);if(!xr)say(R.v?`${PN[a.i]} ${R.v} of 3. Click again for the next one, or hold and drag up or down for volume.`:`${PN[a.i]} off.`)}}}
+      if(!h.down){acts.delete(key);if(!a.live&&now-a.t<750){R.v=R.v===4?0:R.v===3?(R.own?4:0):R.v+1;if(!R.v&&part1===k)openPart(null);sure.part=true;R.hit=1;if(k==='chords')quiet3();lay();click3(R.v?84+R.v*3:76,.25);if(!xr)say(R.v?`${partName(a.i)}. Click again for the next one, or hold and drag up or down for volume. Click its ring to change the dots.`:`${PN[a.i]} off.`)}}}
     else if(a.kind==='carry'){if(!h.down)for(const[k,b]of[...acts])if(b.kind==='carry')acts.delete(k)}
     else{const l=a.l;if(!L.includes(l)){acts.delete(key);continue}if(a.pulled)continue;l.hot=1;if(now-a.t<140){a.p=h.p;a.tw=h.twist||0}else if(l===solo&&knob(a,h))a.turned=true;
       if([...acts.values()].some(b=>b!==a&&b.l===l))a.still=true; // one hand on each knob
@@ -351,15 +393,15 @@ function play(dt,hands,per){marks.length=0;dials.length=0;label=null;if(solo&&!L
         else if(a.moved>.045&&v>.8)toss(l,s.vel);
         else if(a.moved<.022){l.shift=0;if(now-a.t<400)spot(l,h.p)}
         else place(l)}}} // carried somewhere and let go: it stays there
-  for(const h of hands)if(!acts.has(h.key)&&!h.down&&![...acts.values()].some(a=>a.kind==='line')){const pi=PARTS.findIndex((k,i)=>far(h.p,partAt(i))<.035*per);if(vb&&far(h.p,beadOf())<.035*per){vb.hot=1;h.s.lit={vol:true,t:now}}else if(pi>=0){rings[PARTS[pi]].hot=1;h.s.lit={part:pi+1,t:now}}else if(far(h.p,lightAt())<.04*per){nearCore=true;h.s.lit={core:true,t:now}}else{const b=noteNear(h.p,.02*per);if(b){b.l.hot=1;h.s.lit={l:b.l,n:b.n,p:b.p,d:b.d,t:now};marks.push({p:b.p,r:.015,g:1.6});continue}const c=closest(h.p,.028*per);if(c){c.l.hot=1;h.s.lit={l:c.l,t:now};marks.push({p:c.at,r:.009,g:1})}}}
+  for(const h of hands)if(!acts.has(h.key)&&!h.down&&![...acts.values()].some(a=>a.kind==='line')){if(Math.abs(h.p[2])<.5){const d=Math.hypot(h.p[0],h.p[1]);if(d>.36&&d<1.02)nearAt=now}const pi=partNear(h.p,per)-1,lo=lowNear(h.p,per);if(vb&&far(h.p,beadOf())<.035*per){vb.hot=1;h.s.lit={vol:true,t:now}}else if(pi>=0){rings[PARTS[pi]].hot=1;h.s.lit={part:pi+1,t:now}}else if(lo){lowHit[lo-1]=Math.max(lowHit[lo-1],.6);h.s.lit={low:lo,t:now}}else if(part1){const d=dotNear(h.p);if(d){h.s.lit={dot:d,t:now};marks.push({p:dotAt(d.i,d.q),r:.012,g:1.5})}}else if(far(h.p,lightAt())<.04*per){nearCore=true;h.s.lit={core:true,t:now}}else{const b=noteNear(h.p,.02*per);if(b){b.l.hot=1;h.s.lit={l:b.l,n:b.n,p:b.p,d:b.d,t:now};marks.push({p:b.p,r:.015,g:1.6});continue}const c=closest(h.p,.028*per);if(c){c.l.hot=1;h.s.lit={l:c.l,t:now};marks.push({p:c.at,r:.009,g:1})}else{const k=ringNear(h.p);if(k){rings[k].hot=1;h.s.lit={ring:k,t:now}}}}}
   for(const l of L)if(shows(l)){const p=pos(),on=mod(p-l.st,l.dur);for(const n of l.notes){const q=beadAt(l,n).p.map((v,i)=>v+l.off[i]),e=mod(on-n.r,l.dur);marks.push({p:q,r:.0065+.006*Math.exp(-e*.6),g:.75+1.2*Math.exp(-e*.6),n:10})}}
   for(const[k,s]of seen)if(s.at!==now&&now-s.at>2000)seen.delete(k);
   hotCore+=((nearCore?1:0)-hotCore)*Math.min(1,dt*10)}
 /* ---------- each frame ---------- */
-function frame(dt){clock+=dt*mix(.8,4.4,feel);const t=jamNow(),p=pos();arrive(dt);bloom=Math.max(0,bloom-dt);
+function frame(dt){clock+=dt*mix(.8,4.4,feel);const t=jamNow(),p=pos();arrive(dt);turnRings(dt);scShow=Math.max(0,scShow-dt);lowA+=((lowOn()?1:0)-lowA)*Math.min(1,dt*6);{const c=chordNow(Math.max(0,Math.floor(p)));if(c!==bar4){bar4=c;lowHit[c]=1}for(let i=0;i<4;i++)lowHit[i]*=Math.exp(-dt*3)}for(const l of L){const ph=phase(l,Math.floor(p));if(ph)l.ph=ph;l.ga=(l.ga||0)+((ph?1:0)-(l.ga||0))*Math.min(1,dt*(ph?2.2:3));l.gf=(l.gf||0)*Math.exp(-dt*4.5)}bloom=Math.max(0,bloom-dt);
   names+=((bloom>0?1:0)-names)*Math.min(1,dt*8);if(vb){vb.a+=(1-vb.a)*Math.min(1,dt*9);vb.hot=(vb.hot||0)*Math.exp(-dt*9)}for(const k of PARTS){const R=rings[k];R.hot=(R.hot||0)*Math.exp(-dt*9);R.hit=(R.hit||0)*Math.exp(-dt*4);R.a=(R.a||0)+((R.v?1:0)-(R.a||0))*Math.min(1,dt*7)}
   for(let i=0;i<42;i++)strike3[i]*=Math.exp(-dt/.4);
-  for(let i=fx.length;i--;)if(fx[i].t<=t){const l=fx[i].l;if(!l){lastHit[fx[i].i][fx[i].q]=t;rings[LANE[fx[i].i]].beat=1;fx.splice(i,1);continue}l.fl=1;for(let k=0;k<6;k++)strike3[l.k*6+k]=1;fx.splice(i,1)}
+  for(let i=fx.length;i--;)if(fx[i].t<=t){const l=fx[i].l;if(!l){lastHit[fx[i].i][fx[i].q]=t;rings[LANE[fx[i].i]].beat=1;fx.splice(i,1);continue}if(fx[i].gh)l.gf=1;else{l.fl=1;for(let k=0;k<6;k++)strike3[l.k*6+k]=1}fx.splice(i,1)}
   for(let i=gone.length;i--;){const l=gone[i];l.off=l.off.map((v,n)=>v+l.vel[n]*dt);l.life-=dt*1.4;if(l.life<=0)gone.splice(i,1)}
   const holding=[...acts.values()].filter(a=>a.kind==='line').map(a=>a.l);for(const l of L)if(!holding.includes(l)){const e=Math.exp(-dt*9);l.off=l.off.map(v=>Math.abs(v)<.002?0:v*e)}
   style3.fill(0);beads.fill(0);
@@ -367,23 +409,36 @@ function frame(dt){clock+=dt*mix(.8,4.4,feel);const t=jamNow(),p=pos();arrive(dt
     const o=l.off,P=l.pts;
     let c=0,tot=l.len;if(pen){P.forEach((q,i)=>{if(i)c+=far(q.p,P[i-1].p);q.c=c});tot=c}
     for(let i=0,j=1;i<PTS;i++){const w=tot*i/(PTS-1);while(j<P.length-1&&P[j].c<w)j++;const a=P[j-1],b=P[j],f=clamp((w-a.c)/(b.c-a.c||1)),n=(k*PTS+i)*4,y=mix(a.p[1],b.p[1],f);lineTex[n]=mix(a.p[0],b.p[0],f)+o[0];lineTex[n+1]=y+o[1];lineTex[n+2]=mix(a.p[2],b.p[2],f)+o[2]}
-    const see=(l.life?clamp(l.life):1)*mix(.5,1.35,l.z??.62)*(holding.length?(holding.includes(l)?1:.4):solo&&solo!==l?.28:1);style3.set([LOOK[l.tune||0],see,Math.max(l.fl,l.hot*.7),.062*mix(.55,1.45,l.z??.62)*(l.size||1)],k*4);
+    const see=(l.life?clamp(l.life):1)*mix(.5,1.35,l.z??.62)*(holding.length?(holding.includes(l)?1:.4):solo&&solo!==l?.28:1)*(1-.8*opened);style3.set([LOOK[l.tune||0],see,Math.max(l.fl,l.hot*.7),.062*mix(.55,1.45,l.z??.62)*(l.size||1)],k*4);
     if(!pen&&!l.life){const q=l.st+mod(p-l.st,l.dur),e=P.at(-1).t;if(q<=e&&q>=P[0].t){let i=1;while(i<P.length-1&&P[i].t<q)i++;const a=P[i-1],b=P[i],u=mix(a.c,b.c,clamp((q-a.t)/(b.t-a.t||1)))/tot;for(let n=0;n<6;n++){beads[(k*6+n)*2]=clamp(u-.004*n,.002,.998);beads[(k*6+n)*2+1]=n<2?1:.35}}}}
   for(let i=0;i<256;i++)key3[i]=strike3[Math.min(41,i*42/256|0)]}
 const corner=()=>ST[P.s].c.map(v=>v/255);
 /* ---------- what is drawn besides the strands: the light in the middle, rings where a hand can hold on, and a few words ---------- */
-let names=0;
+let names=0,lowA=0,bar4=-1;
 /* the rings, the three part lights, the volume light and the style names, in the figure's own space, for the glasses and the flat page alike.
    dots: [place, size, brightness, solid, color], lines: [from, to, brightness, color], words: [text, place, height, strength] */
-function scene(){const D=[],N=[],W=[],t=jamNow(),dim=(solo?.45:1)*(1-.65*names),at=(q,rad)=>{const a=-Math.PI/2+q/16*TAU;return[Math.cos(a)*rad,-Math.sin(a)*rad,0]};let any=0;
-  for(let i=0;i<5;i++){const R=rings[LANE[i]],A=(R.a||0)*dim*(1-.0);if(A<.02)continue;any=Math.max(any,A);const z=mix(.7,1.4,R.z);for(let q=0;q<16;q+=.5)if(q%1===0||i>2)N.push([at(q,RR[i]),at(q+(i>2?.5:1),RR[i]),.13*A,i]);
-    for(let q=0;q<16;q++){const v=R.v?dots[i][q]:0,f=Math.exp(-(t-lastHit[i][q])/.16),up=i===3?({r:-.035,3:-.01,5:.015,8:.04})[v]||0:v==='N'||v==='n'?.06:0,p=at(q,RR[i]+up);if(!v){D.push([p,q%4?.0016:.0026,.35*A,0,i]);continue}
-      if(i===4&&(v==='X'||v==='N')){const n=Math.min(16-q,gap(4,q))-.35;for(let k=0;k<n;k+=.5)N.push([at(q+k,RR[4]+up),at(q+Math.min(n,k+.5),RR[4]+up),(.55+1.1*f)*A,4])}
-      D.push([p,(i<3?.0045+.0045*v:/[xnma]/.test(v)?.0055:.0075)*z*(1+.7*f),(.75+1.6*f)*A,1,i])}}
-  if(any)N.push([at(mod(pos(),16),.62),at(mod(pos(),16),1.14),.4*any,5]);
-  PARTS.forEach((k,i)=>{const R=rings[k],p=partAt(i),on=R.v?1:0,h=Math.max(R.hot||0,R.hit||0),A=solo?.4:1,act=[...acts.values()].find(a=>a.kind==='part'&&a.i===i);R.beat=(R.beat||0)*.9;D.push([p,.011*(1+.25*h+.3*R.beat*on),(on?1.3:.6)*A+.8*h,on,i+[0,2,2][i]]);if(on)D.push([p,.016*(1+.3*R.beat),.5*A,0,i+[0,2,2][i]]);
-    W.push([on?`${PN[i]} ${R.v}`:PN[i],[p[0],p[1]-.2,p[2]],.0165,(on?.95:.6)*A+.3*h]);
-    if(act&&R.v&&(act.hold||act.live)){const x=[p[0]+.3,p[1]+.5,p[2]];N.push([[x[0],x[1]-SL/2,x[2]],[x[0],x[1]+SL/2,x[2]],.5,5]);D.push([[x[0],x[1]+(R.z-.5)*SL,x[2]],.011,1.9,1,5]);W.push(['volume',[x[0],x[1]+SL/2+.15,x[2]],.0165,.9])}});
+function scene(){const D=[],N=[],W=[],t=jamNow(),dim=(solo?.45:1)*(1-.65*names),B=pos(),sweep=mod(B,16)/16*TAU-Math.PI/2;
+  for(let i=0;i<5;i++){const k=LANE[i],R=rings[k],big=k===shown?opened:0,A=(R.a||0)*dim*(k===shown?1:1-.85*opened);if(A<.02)continue;const z=mix(.7,1.4,R.z)*(1+.5*big),rad=radius(i),on=q=>inSpace(i,-Math.PI/2+q/16*TAU,rad),S=i>2||big>.1?.5:1;
+    for(let q=0;q<16;q+=S){const a=on(q);N.push([a,on(q+S),(mix(.05+.32*clamp((a[2]/rad+1)/2)**2,.13,calm)+.5*(R.hot||0)+.1*big)*A,i])}
+    N.push([inSpace(i,sweep,rad-.045),inSpace(i,sweep,rad+.055),.8*A,5]);
+    for(let q=0;q<16;q++){const v=R.v?dots[i][q]:0,f=Math.exp(-(t-lastHit[i][q])/.16),p=dotAt(i,q),n=clamp(1+.55*p[2]/RR[4],.45,1.6);if(!v){D.push([p,big>.4?.0045:q%4?.0016:.0026,(.35+.35*big)*A,0,i]);continue}
+      if(i===4&&(v==='X'||v==='N')){const n=Math.min(16-q,gap(4,q))-.35,rr=rad+(v==='N'?.06*(1+big):0),e=x=>inSpace(4,-Math.PI/2+x/16*TAU,rr);for(let k=0;k<n;k+=.5)N.push([e(q+k),e(q+Math.min(n,k+.5)),(.55+1.1*f)*A,4])}
+      D.push([p,(i<3?.0045+.0045*v:/[xnma]/.test(v)?.0055:.0075)*z*(1+.7*f)*n,(.75+1.6*f)*A*n,1,i])}
+    if((R.hot||0)>.3&&!part1&&i!==0&&i!==1)W.push([PN[i-2],[0,rad+.12,0],.0165,R.hot*.9])}
+  // the bass under the rings, its chords, and the names of both
+  if(lowA>.03){const C=chords4(),A=lowA*(solo?.4:1)*(1-.5*names),P=C.map((c,i)=>lowAt(i,c[0])),y=u=>{const x=clamp(u*4-.12,0,3),i=Math.min(2,Math.floor(x)),f=x-i;return mix(P[i][1],P[i+1][1],f*f*(3-2*f))},z=mix(.6,1.5,rings.bass.v?rings.bass.z:.4),u0=mod(B,64)/64;
+    for(let a=0;a<3;a++){let w=null;for(let i=0;i<=44;i++){const u=i/44,q=[LX+LW*u,y(u)+Math.sin(u*19+a*2.1+clock*.8)*.018*z,.1+Math.cos(u*15+a*2.1+clock*.6)*.03*z];if(w)N.push([w,q,.62*A,3]);w=q}}
+    D.push([[LX+LW*u0,y(u0),.1],.008,1.5*A,1,5]);C.forEach((c,i)=>{const f=lowHit[i],p=P[i];D.push([p,.0095*(1+.45*f),(1+.9*f)*A,1,3]);if(f>.45)D.push([p,.016,f*A,0,5]);if(rings.chords.v)for(let j=-1;j<2;j++)D.push([[p[0]+j*.075,p[1]+.13,p[2]],.0035*(1+.5*f),(.9+f)*A,1,4]);W.push([chordName(c),[p[0]+(rings.chords.v?.33:0),p[1]+.13,p[2]],.017*(1+.12*f),(.6+.4*f)*A])})}
+  {const l=leader();if(l&&(rings.chords.v||rings.bass.v)){const q=beadAt(l,{r:mod(B-l.st,l.dur)}).p.map((v,i)=>v+l.off[i]);W.push([chordName(chordAt(Math.floor(B))),[q[0],q[1]+.18,q[2]],.018,.95])}}
+  // a line answering itself: the second strand
+  for(const l of L)if(l.ga>.03){const K=l.ph,g=l.ga*l.ga*(3-2*l.ga),A=g*(solo&&solo!==l?.25:1)*(1-.8*opened),up=RISE[K]*STEP*g*.8,ox=(K===2?.09:0)*g,F=q=>[q.p[0]+l.off[0]+ox,q.p[1]+l.off[1]+up,q.p[2]+l.off[2]+.05*g],P=l.pts,m=Math.max(1,Math.ceil(P.length/34)),h=mod(B-l.st,l.dur);let w=null;
+    for(let i=0;i<P.length;i+=m){const q=F(P[i]),v=Math.sin(i*.3+clock)*.012*(1+2*l.gf);q[1]+=v;if(w)N.push([w,q,(.45+.9*l.gf)*A,5]);w=q}
+    for(const o of l.notes){const at=K===2?mod(o.r+3,l.dur):K===6?(o.len>=4?mod(o.r+(o.len>>1),l.dur):-1):o.r;if(at<0)continue;const f=Math.exp(-mod(h-at,l.dur)*.45);D.push([F(beadAt(l,{r:K===2?o.r:at})),.0045*(1+1.1*f),(.7+1.2*f)*A,1,5])}
+    const e=P.reduce((a,b)=>b.p[0]>a.p[0]?b:a);W.push([ANS[K],F(e).map((v,i)=>i===1?v+(up<0?-.13:.13):v),.0155,.8*A])}
+  if(scShow>0)W.push([S5().n,[0,.27,.1],.021,Math.min(1,scShow*2)]);
+  PARTS.forEach((k,i)=>{const R=rings[k],p=partAt(i),on=R.v?1:0,h=Math.max(R.hot||0,R.hit||0),A=(solo?.4:1)*(1-.3*opened),act=[...acts.values()].find(a=>a.kind==='part'&&a.i===i);R.beat=(R.beat||0)*.9;D.push([p,.0085*(1+.35*h+.3*R.beat*on),(on?1.3:.6)*A+.8*h,on,i+[0,2,2][i]]);if(on)D.push([p,.013*(1+.3*R.beat),.4*A,0,i+[0,2,2][i]]);
+    {const w=Math.max(h,L.length&&!sure.part?.75:0,xr?0:.5)*A;if(w>.05)W.push([on?partName(i):PN[i],[p[0],p[1]-.155,p[2]],.0155,w])}
+    if(act&&R.v&&(act.hold||act.live)){const x=[p[0]+.32,p[1]+.45,p[2]];N.push([[x[0],x[1]-SL/2,x[2]],[x[0],x[1]+SL/2,x[2]],.5,5]);D.push([[x[0],x[1]+(R.z-.5)*SL,x[2]],.011,1.9,1,5]);W.push(['volume',[x[0],x[1]+SL/2+.15,x[2]],.0165,.9])}});
   if(vb){const b=beadOf(),[x,y,z]=vb.p,h=vb.a*SL/2;N.push([[x,y-h,z],[x,y+h,z],.35,5]);N.push([[x,y-h,z],b,1.3,5]);D.push([b,.0095*(1+.3*(vb.hot||0)),1.7*vb.a,1,5]);D.push([b,.015,(.5+.9*(vb.hot||0))*vb.a,0,5]);W.push(['volume',[x,y+SL/2+.14,z],.0165,vb.a*.85])}
   if(names>.03)ST.forEach((c,i)=>{const a=-Math.PI/2+i*TAU/8,on=P.s===i,u=[Math.cos(a),-Math.sin(a)];N.push([[u[0]*.12,u[1]*.12,0],[u[0]*.66,u[1]*.66,0],(on?.7:.2)*names,5]);W.push([c.n,[u[0]*.98,u[1]*.86,.05],on?.026:.019,(on?1:.7)*names*(on&&heard!==i?.55+.35*Math.sin(clock*9):1)])});
   return{D,N,W,o:lightAt()}}
@@ -396,14 +451,14 @@ function wires(dt,room,x,y,z){ // room: figure place to room place
   for(const[a,b,k,i]of S.N)line(...room(a),...room(b),k,2+i); // from 2 up, the last number is a color of its own, and from 12 up a solid dot as wide as the line is long
   for(const[p,rad,k,full,i]of S.D){const c=room(p),w=rad*s;if(full)line(c[0]-x[0]*w,c[1]-x[1]*w,c[2]-x[2]*w,c[0]+x[0]*w,c[1]+x[1]*w,c[2]+x[2]*w,k,12+i);else if(rad<.004)line(c[0]-x[0]*w,c[1]-x[1]*w,c[2]-x[2]*w,c[0]+x[0]*w,c[1]+x[1]*w,c[2]+x[2]*w,k*1.6,2+i);else circle(c,x,y,w,14,k,2+i)}
   for(const d of dials){const c=room(d.p);for(let i=0;i<d.n;i++){const on=i===d.i,q=(i-(d.n-1)/2)*(d.n>6?.3:.36)+(on?d.lean*.1:0),w=c.map((v,k)=>v+(x[k]*Math.sin(q)+y[k]*Math.cos(q))*.05*s);circle(w,x,y,(on?.0055:.0026)*s,10,on?1.9:.7,1);if(on)circle(w,x,y,.003*s,8,1.9,1)}}}
-const HINT={draw:'Pinch the air and draw a line',solo:'Quick pinch on a line to work on it',vol:'Pinch the light beside it and move it: volume',right:'Hold the line and twist your right hand: sound',left:'Hold the line and twist your left hand: speed',ring:'Move a ring up or down: one note',drop:'Pull a ring off the line to remove it',out:'Quick pinch on empty air to go back',part:'Quick pinch a light below: drums, bass or chords',partvol:'Hold one of them and move up or down: volume',core:'Hold the middle light and pull it toward a style',move:'Carry a line somewhere else, or flick it away'};
+const HINT={draw:'Pinch the air and draw a line',solo:'Quick pinch on a line to work on it',vol:'Pinch the light beside it and move it: volume',right:'Hold the line and twist your right hand: sound',left:'Hold the line and twist your left hand: speed',ring:'Move a ring up or down: one note',drop:'Pull a ring off the line to remove it',out:'Quick pinch on empty air to go back',part:'Quick pinch a light at the lower left: drums, bass, chords',partvol:'Hold one of them and move up or down: volume',core:'Hold the middle light and pull it toward a style',low:'Move a note on the low line: the chords follow',open:'Quick pinch a ring to open it',dot:'Quick pinch a dot to change it',shut:'Quick pinch empty air to go back',scale:'Quick pinch the middle light: next scale',move:'Carry a line somewhere else, or flick it away'};
 let hint=null,hintA=0;
 function tags(dt,room,x,y,per){const s=hand3,out=[],o=room([0,0,0]),put=(t,p,h,a=1)=>out.push({t,p,h:h*s,a}),up=(p,k)=>p.map((v,i)=>v+y[i]*k*s);
   for(const d of dials)put(d.t,up(room(d.p),.072),.021);if(label)put(label.t,up(room(label.p),.032),.021);for(const[t,p,h,a]of shot?.W||[])put(t,room(p),h,Math.min(1,a));
-  const parts=PARTS.some(k=>rings[k].v),k=!L.length?'draw':solo?(!sure.vol?'vol':!sure.turnR?'right':!sure.turnL?'left':!sure.edited?'ring':!sure.dropped?'drop':!sure.out?'out':0):!sure.solo?'solo':!sure.part?'part':!sure.core?'core':parts&&!sure.partvol?'partvol':!sure.threw&&!sure.placed?'move':0,want=k?HINT[k]:null;if(want!==hint){hintA-=dt*2.5;if(hintA<=0){hint=want;hintA=0}}else hintA=Math.min(1,hintA+dt*1.2);
-  if(hint!==null&&hintA>.02&&!label&&!dials.length)put(hint,up(o,.2),.0165,hintA*.85*(pens.size?.25:1)*(1-names));return out}
-const ALL=[...new Set([...ST.flatMap(c=>c.lead.map(n=>SAY[n])),...ROLE,...SPEED,...ST.map(c=>c.n),...PN.flatMap(n=>[n,n+' 1',n+' 2',n+' 3']),'bigger','smaller','pull','move the note','let go to remove','volume',...Object.values(HINT)])];
-return{open,tick,play,frame,wires,tags,corner,ALL,carrying:()=>[...acts.values()].some(a=>a.kind==='carry'),mood:()=>[hard(),0,.62],scene,lightAt,partAt,beadOf,steer,rings,dots,blow,P,get names(){return names},get heard(){return heard},get vb(){return vb},get ready(){return[ready,asked.size]},get bus(){return bus},get bpm(){return 15/U},log,get L(){return L},get pens(){return pens},get acts(){return acts},get gone(){return gone},get solo(){return solo},dials,turn:(d,left)=>{if(!solo)return false;const l=solo;turn(l,left?'left':'right',d);return true},marks,beadAt,get feel(){return feel}}})();
+  const parts=PARTS.some(k=>rings[k].v),k=part1?(!sure.dot?'dot':!sure.shut?'shut':0):!L.length?'draw':solo?(!sure.vol?'vol':!sure.turnR?'right':!sure.turnL?'left':!sure.edited?'ring':!sure.dropped?'drop':!sure.out?'out':0):!sure.solo?'solo':!sure.part?'part':!sure.core?'core':lowOn()&&!sure.low?'low':parts&&!sure.opened?'open':!sure.scale?'scale':parts&&!sure.partvol?'partvol':!sure.threw&&!sure.placed?'move':0,want=k?HINT[k]:null;if(want!==hint){hintA-=dt*2.5;if(hintA<=0){hint=want;hintA=0}}else hintA=Math.min(1,hintA+dt*1.2);
+  if(hint!==null&&hintA>.02&&!label&&!dials.length)put(hint,up(o,.18),.0165,hintA*.85*(pens.size?.25:1)*(1-names));return out}
+const ALL=[...new Set([...ST.flatMap(c=>c.lead.map(n=>SAY[n])),...ROLE,...SPEED,...ST.map(c=>c.n),...PN.flatMap(n=>[n,n+' 1',n+' 2',n+' 3']),...MINE,...SCALES.map(c=>c.n),...Object.values(ANS),...ST.flatMap(c=>c.prog.map(chordName)),...SCALES.flatMap(c=>c.lows.map(m=>chordName([m,c.chords[m%12]]))),'bigger','smaller','pull','move the note','let go to remove','volume',...Object.values(HINT)])];
+return{open,tick,play,frame,wires,tags,corner,ALL,carrying:()=>[...acts.values()].some(a=>a.kind==='carry'),mood:()=>[hard(),0,.62],scene,phase,lowAt,dotAt,chordAt,chordName,get low(){return{on:lowOn(),a:lowA,chords:chords4(),names:chords4().map(chordName).join(' '),sc,roots}},get part1(){return part1},get calm(){return calm},get spin(){return spin},RR,lightAt,partAt,beadOf,steer,rings,dots,blow,P,get names(){return names},get heard(){return heard},get vb(){return vb},get ready(){return[ready,asked.size]},get bus(){return bus},get bpm(){return 15/U},log,get L(){return L},get pens(){return pens},get acts(){return acts},get gone(){return gone},get solo(){return solo},dials,turn:(d,left)=>{if(!solo)return false;const l=solo;turn(l,left?'left':'right',d);return true},marks,beadAt,get feel(){return feel}}})();
 const MADE={get bpm(){return J.bpm},gain:1,echo:[.75,.3,3200],play:(t,step)=>J.tick(t,step)};
 function beat(until=ac.currentTime+(xr&&jamOn()?.07:.15)){if(!song)return;const T=MADE,s16=60/T.bpm/4;while(nextT<until){T.play(nextT,step,s16);step++;nextT+=s16}}
 /* Lantern Helper (the Android app in helper/) sees the shape of whatever the device is playing and passes it over on this device only. */
@@ -770,8 +825,8 @@ uniform mat4 VM,P;uniform vec3 pos;uniform vec2 dim;uniform vec4 cut;out vec2 q;
 const TAGF=`#version 300 es
 precision mediump float;in vec2 q;out vec4 o;uniform sampler2D s;uniform float fade;void main(){float a=texture(s,q).a*fade;o=vec4(vec3(1.,.95,.9)*a,a);}`;
 const TAGW=1024,TAGH=64,tagAt={};
-function tagSheet(){const c=document.createElement('canvas'),g=c.getContext('2d'),A=J.ALL;c.width=TAGW;c.height=TAGH*A.length;g.font='600 40px "Familjen Grotesk",system-ui,sans-serif';g.textBaseline='middle';g.fillStyle='#fff';g.shadowColor='rgba(255,255,255,.35)';g.shadowBlur=6;
-  A.forEach((t,i)=>{const w=Math.min(TAGW,g.measureText(t).width+24);g.fillText(t,12,TAGH*(i+.5));tagAt[t]=[0,i/A.length,w/TAGW,(i+1)/A.length,w/TAGH]});
+function tagSheet(){const c=document.createElement('canvas'),g=c.getContext('2d'),A=J.ALL,font=()=>{g.font='600 40px "Familjen Grotesk",system-ui,sans-serif'};font();let x=0,y=0;const at=A.map(t=>{const w=Math.min(TAGW,Math.ceil(g.measureText(t).width)+24);if(x+w>TAGW){x=0;y++}const p=[t,x,y,w];x+=w;return p}),H=TAGH*(y+1);
+  c.width=TAGW;c.height=H;font();g.textBaseline='middle';g.fillStyle='#fff';g.shadowColor='rgba(255,255,255,.35)';g.shadowBlur=6;for(const[t,x,y,w]of at){g.fillText(t,x+12,TAGH*(y+.5));tagAt[t]=[x/TAGW,y*TAGH/H,(x+w)/TAGW,(y+1)*TAGH/H,w/TAGH]}
   wordT=gl.createTexture();gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,wordT);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);gl.activeTexture(gl.TEXTURE0)}
 const DUST=PATH+`in vec2 a;in vec4 b;out vec2 q;out float g;
 void main(){t=now;ago=0.;float j=(floor(b.x*count)+.5)/count,u=fract(b.y+t*(.012+.03*b.z)*(b.w>.5?1.:-1.));
@@ -861,7 +916,7 @@ function draw(dt){
 const FLAT=.52,mouse={x:0,y:0,down:false,on:false};
 const ink=$('ink'),i2=ink.getContext('2d'),INKS=[[255,120,90],[255,210,120],[150,220,255],[190,130,255],[120,235,190],[255,240,230]];let inked=false;
 function ink3(){const on=!xr&&jamOn();if(!on){if(inked){i2.clearRect(0,0,ink.width,ink.height);inked=false}return}inked=true;const q=Math.min(2,devicePixelRatio||1),w=ink.clientWidth*q|0,h=ink.clientHeight*q|0;if(ink.width!==w||ink.height!==h){ink.width=w;ink.height=h}i2.clearRect(0,0,w,h);
-  const S=J.scene(),k=h/2*FLAT,X=p=>w/2+p[0]*k,Y=p=>h/2-p[1]*k,m=k*6,c=(i,a)=>`rgba(${INKS[i]},${Math.min(1,a)})`;i2.lineCap='round';
+  const S=J.scene(),k=h/2*FLAT,V=p=>p[3]?2.6/(2.6-p[2]):1,X=p=>w/2+p[0]*k*V(p),Y=p=>h/2-p[1]*k*V(p),m=k*6,c=(i,a)=>`rgba(${INKS[i]},${Math.min(1,a)})`;i2.lineCap='round';
   for(const[a,b,g,i]of S.N){i2.beginPath();i2.moveTo(X(a),Y(a));i2.lineTo(X(b),Y(b));i2.strokeStyle=c(i,g*.75);i2.lineWidth=(g>.5?2.5:1.2)*q;i2.stroke()}
   for(const[p,r,g,full,i]of S.D){i2.beginPath();i2.arc(X(p),Y(p),Math.max(1*q,r*m),0,6.2832);if(full){i2.fillStyle=c(i,g*.8);i2.shadowColor=c(i,1);i2.shadowBlur=g*7*q;i2.fill();i2.shadowBlur=0}else{i2.strokeStyle=c(i,g);i2.lineWidth=1.3*q;i2.stroke()}}
   i2.textAlign='center';i2.textBaseline='middle';i2.shadowColor='#000';for(const[t,p,s,a]of S.W){i2.font=`600 ${Math.max(14*q,Math.min(26*q,s*m*1.05))}px "Familjen Grotesk",system-ui,sans-serif`;i2.shadowBlur=5*q;i2.fillStyle=`rgba(255,243,232,${Math.min(1,a)})`;i2.fillText(t,X(p),Y(p))}i2.shadowBlur=0}
@@ -1152,7 +1207,7 @@ fresh3();setInterval(fresh3,300000);document.addEventListener('visibilitychange'
 /* the menu */
 $('ver').textContent='Version '+BUILD;$('menu').onclick=()=>$('box').showModal();$('shut').onclick=()=>$('box').close();$('box').onclick=e=>{if(e.target===$('box'))$('box').close()};
 $('check').onclick=async()=>{$('check').disabled=true;const v=await newest();$('check').disabled=false;if(v>BUILD)renew(v);else $('ver').textContent=v?`Version ${BUILD} is the newest`:"Couldn't check. Are you online?"};
-$('jam').onclick=()=>{if(jamOn()){stop();say('');return}if(playing)stop();if(ac)hush();start().then(()=>{if(jamOn())say(mode==='xr'?'Press XR, then pinch the air and draw a line. It loops, and becomes part of the figure.':'Drag to draw a line, and it loops. Click a line to work on it, carry it, or flick it away. Click a light below to add drums, bass or chords, and drag the middle light toward a style.')})};
+$('jam').onclick=()=>{if(jamOn()){stop();say('');return}if(playing)stop();if(ac)hush();start().then(()=>{if(jamOn())say(mode==='xr'?'Press XR, then pinch the air and draw a line. It loops, and becomes part of the figure.':'Drag to draw a line, and it loops. Click a line to work on it, carry it, or flick it away. Click a light at the lower left to add drums, bass or chords. Drag the middle light toward a style, or click it for the next scale.')})};
 {const at=e=>{const q=cv.getBoundingClientRect();mouse.x=((e.clientX-q.left)/q.width*2-1)*q.width/q.height/FLAT;mouse.y=(1-(e.clientY-q.top)/q.height*2)/FLAT;mouse.on=true};
 cv.addEventListener('pointerdown',e=>{if(!jamOn()||e.button)return;at(e);mouse.down=true;cv.setPointerCapture(e.pointerId)});cv.addEventListener('pointermove',at);for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>mouse.down=false);
 let roll=0;cv.addEventListener('wheel',e=>{if(!jamOn()||!J.solo)return;e.preventDefault();roll+=(e.deltaY||e.deltaX)*(e.deltaMode?30:1);if(Math.abs(roll)>70){J.turn(Math.sign(roll),e.shiftKey);roll=0}},{passive:false});addEventListener('blur',()=>{mouse.down=false})}

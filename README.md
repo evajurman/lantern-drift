@@ -32,7 +32,7 @@ Forms, colors and styles drift through endless blends, each on its own clock, st
 
 ## Make music
 
-Press **Make music**, then **XR**. The space starts silent and empty. Nothing plays that you didn't add, and everything that plays can be seen.
+Press **Make music**, then **XR**. The space starts silent and empty, and everything that plays can be seen.
 
 - Pinch the air and move: draws a line that loops. Higher is a higher note; slow is soft and sparse, fast is strong and quick
 - Carry a line and let go: it stays there. Higher or lower shifts all its notes
@@ -41,9 +41,17 @@ Press **Make music**, then **XR**. The space starts silent and empty. Nothing pl
 - Quick pinch on a line: work on it alone (below)
 - Pinch the air with both hands at once: move or resize everything
 
-**The light in the middle is the style.** Hold it and pull it toward a name: folk, orchestra, lo-fi, funk, rock, synthwave, house or 8-bit. Further out is harder and faster. A quick pinch shows the names. Each style's sounds are made the first time you visit it, and the old style plays on until they are ready.
+**The light in the middle is the style.** Hold it and pull it toward a name: folk, orchestra, lo-fi, funk, rock, synthwave, house or 8-bit. Further out is harder and faster. A quick pinch is the next scale: major pentatonic, minor pentatonic, Egyptian, Hirajoshi or Insen. Each style's sounds are made the first time you visit it, and the old style plays on until they are ready.
 
-**The three lights below are drums, bass and chords.** A quick pinch steps through three patterns, then off. Hold one and move up or down for its volume. Each part shows as rings of dots around the middle, once around for a bar.
+**The three lights at the lower left are drums, bass and chords.** A quick pinch steps through three patterns, then your own if you have made one, then off. Hold one and move up or down for its volume. Each part is a ring of dots around the middle (drums have three), once around for a bar. The rings turn in space, and lie flat when a hand comes near.
+
+- Quick pinch a ring: opens that part, flat and wide, with the rest dimmed
+- Quick pinch a dot: changes it. Drums switch on and off; bass steps up through four notes, then off; chords go long, short, second chord, off
+- Quick pinch empty air: closes it again
+
+**The low line is the bass.** It has four notes, one for each time around, and each brings its chord along. Pinch a note and move it up or down to change both. If you give one of your own lines the bass sound, the chords follow that line instead.
+
+**Lines answer themselves.** Every so often a line gets a second, paler strand for four bars, which plays a harmony, an echo or the notes in between.
 
 Working on one line, with the rest quiet:
 
