@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Lantern Drift",
   "short_name": "Lantern Drift",
-  "description": "A music visualizer that reacts to your files or the microphone.",
+  "description": "A music visualizer for the screen or XR glasses, and a way to make music by drawing it.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

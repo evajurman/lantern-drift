@@ -10,21 +10,18 @@ self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     // other apps on the same github.io address have caches too: only clear our own
     for (const k of await caches.keys()) if (k.startsWith('lantern-drift-') && k !== CACHE) await caches.delete(k);
+    await caches.delete('lantern-try'); // left over from an older way of testing
     await self.clients.claim();
   })());
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || !(url.origin === location.origin || FONTS.includes(url.origin))) return;
-  // a test version picked with Open music (see tryOut in index.html); it is only on this device
-  if (url.origin === location.origin && url.pathname.endsWith('/try')) {
-    e.respondWith(caches.match(e.request, { cacheName: 'lantern-try', ignoreSearch: true }).then(r => r || Response.redirect('./')));
-    return;
-  }
+  if (url.pathname.endsWith('/build.txt')) return; // the version number always comes straight from the server
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
-      const res = await fetch(e.request);
+      const res = await (e.request.mode === 'navigate' ? fetch(e.request.url, { cache: 'no-cache' }) : fetch(e.request)); // ask whether the page itself has changed, every time
       if (res.ok || res.type === 'opaque') e.waitUntil(cache.put(e.request, res.clone()));
       return res;
     } catch (err) {

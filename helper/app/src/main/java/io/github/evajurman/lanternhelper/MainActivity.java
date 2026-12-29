@@ -38,6 +38,8 @@ public class MainActivity extends Activity {
     private AudioManager audio;
     private boolean showing;
     private boolean denied;
+    private boolean stepBack; // opened by Lantern Drift: once it is listening, get out of the way
+    private long listeningSince;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -84,6 +86,28 @@ public class MainActivity extends Activity {
         });
         page.addView(older, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52)));
         setContentView(page);
+        if (state == null) fromPage(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        fromPage(intent);
+    }
+
+    /** Lantern Drift opens lanterndrift://listen when Device sound can't find this app running. */
+    private void fromPage(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())
+                || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        stepBack = true;
+        listeningSince = 0;
+        if (ListenService.running) return;
+        denied = false;
+        refused = false;
+        ListenService.error = null;
+        useOlder = false;
+        toggle();
     }
 
     private int dp(int v) {
@@ -162,6 +186,16 @@ public class MainActivity extends Activity {
     private void refresh() {
         if (!showing) return;
         boolean playing = audio.isMusicActive();
+        if (stepBack && (denied || refused || ListenService.error != null)) stepBack = false; // stay, and say what went wrong
+        if (stepBack && ListenService.running) {
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (listeningSince == 0) listeningSince = now;
+            // long enough for Android to accept the listening service, and for the page to connect if it can
+            if (now - listeningSince > (ListenService.pages > 0 ? 700 : 2500)) {
+                stepBack = false;
+                moveTaskToBack(true);
+            }
+        }
         if (denied) {
             set(answer, "Permission needed");
             set(detail, "Android calls it recording audio. This app only looks at the shape of the sound, keeps nothing, and passes it only to Lantern Drift on this device.");

@@ -28,6 +28,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- lets Lantern Drift open this app when Device sound can't find it. Android still asks before any sound is shared -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="lanterndrift" android:host="listen" />
+            </intent-filter>
         </activity>
         <service
             android:name=".ListenService"

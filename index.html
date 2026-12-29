@@ -6,7 +6,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>Lantern Drift</title>
-<meta name="description" content="A full-screen music visualizer in the spirit of early-2000s desktop music players. Open your own audio files, use the microphone, or play three built-in synth tracks, and glowing waveforms smear, swirl and drift with the sound. Fine threads, sparks, halos and spirals melt into one another, and one Cycle slider sets how often the look changes, or stops it. Also known as a WebGL audio visualizer, screensaver or feedback visual.">
+<meta name="description" content="A music visualizer in the spirit of early-2000s desktop music players, for the screen or for XR glasses. It follows the sound of another tab or app, the microphone, or lines you draw that loop into music.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0b0709;--bar:#21161b;--line:#4a343d;--ink:#f7ece4;--dim:#c4aeb0;--hot:#ff8f6b}
@@ -14,7 +14,7 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 "Familjen Grotesk",system-ui,sans-serif;overflow:hidden}
 #app{height:100%;display:flex;flex-direction:column;background:var(--bg)}
-#fresh{background:var(--hot);color:#2a0f08;border:0;font-weight:700}
+#top #fresh{background:var(--hot);color:#2a0f08;border:0;font-weight:700}
 button{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
 button:hover{border-color:var(--dim)}
 :focus-visible{outline:2px solid var(--hot);outline-offset:2px}
@@ -22,35 +22,52 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bar);border-color:va
 button:disabled{opacity:.4;cursor:default}
 input[type=range]{accent-color:var(--hot);height:44px;margin:0;width:100%}
 [hidden]{display:none!important}
-</style></head><body><div id="app">
+</style></head><body><div id="app" data-mode="home">
 <style>
 #stage{flex:1;min-height:0;position:relative}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block}
-h1{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));margin:0;font-size:18px;font-weight:700;text-shadow:0 1px 8px #000}
-#msg{position:absolute;left:16px;right:16px;bottom:14px;margin:0;text-align:center;text-shadow:0 1px 6px #000,0 0 2px #000;pointer-events:none}
-#app.drop #stage{outline:3px dashed var(--hot);outline-offset:-12px}
+#top{position:absolute;z-index:2;left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:10px;justify-content:space-between;pointer-events:none}
+#top button{pointer-events:auto;background:#21161bcc}#menu{margin-left:auto}
+#msg{position:absolute;left:16px;right:16px;bottom:14px;margin:0 auto;max-width:44em;text-align:center;text-shadow:0 1px 6px #000,0 0 2px #000;pointer-events:none}
+#home{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:28px;padding:72px 20px 40px;background:#0b070999;overflow:auto}
+h1{margin:0;font-size:clamp(36px,7vw,64px);line-height:1.05;font-weight:700;letter-spacing:-.02em;text-align:center}
+#pick{display:grid;grid-template-columns:repeat(2,minmax(0,260px));gap:16px;width:100%;justify-content:center}
+#pick button{min-height:150px;padding:20px;border-radius:16px;background:#21161be6;text-align:left;display:flex;flex-direction:column;justify-content:flex-end;gap:4px}
+#pick b{font-size:26px;line-height:1.1}#pick span{color:var(--dim);line-height:1.3}#pick button:hover:enabled{border-color:var(--hot)}
+[data-mode=home] #bar,[data-mode=home] #msg,[data-mode=home] #back,:not([data-mode=home])>#stage>#home{display:none}
+[data-mode=xr] #gl{margin:auto;width:min(560px,100% - 32px,(100% + 100vw)*.4,88vh);height:auto;aspect-ratio:16/10;border-radius:16px;border:1px solid var(--line)}
+#app:not([data-mode=xr]) .x,#app:not([data-mode=classic]) .c{display:none}
 #app.idle{cursor:none}
 #app.big #bar{position:absolute;left:0;right:0;bottom:0;transition:opacity .3s,visibility .3s}
-#app.big.idle #bar,#app.big.idle h1{opacity:0;visibility:hidden}
+#app.big.idle #bar,#app.big.idle #top{opacity:0;visibility:hidden}
+#bar{background:var(--bar);padding:10px max(16px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#bar i{flex:1}#bar a{color:var(--hot);padding:10px 4px}
+#xr{background:var(--hot);color:#2a0f08;border:0;font-weight:700;min-width:120px;min-height:52px;font-size:18px}
+dialog{width:min(560px,100vw - 32px);max-height:min(720px,100dvh - 32px);background:var(--bar);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:24px}
+dialog::backdrop{background:#0b0709b3}
+dialog h2{margin:0;font-size:26px;line-height:1.15}dialog header,dialog footer{display:flex;justify-content:space-between;align-items:center;gap:12px}
+dialog label{display:grid;grid-template-columns:1fr auto;gap:0 12px;margin-top:20px}dialog label input{grid-column:1/-1}dialog output{color:var(--dim)}
+dialog ul{list-style:none;margin:20px 0;padding:0;border-top:1px solid var(--line)}dialog li{border-bottom:1px solid var(--line)}
+dialog a{display:block;padding:12px 0;color:var(--ink);text-decoration:none;font-weight:700}dialog a span{display:block;font-weight:500;color:var(--dim)}dialog a:hover{color:var(--hot)}
+dialog footer{color:var(--dim)}
+@media(max-width:480px){#pick{gap:12px}#pick button{min-height:140px;padding:14px}#pick b{font-size:22px}#bar button{flex:1 1 auto}#bar i{display:none}}
 </style>
-<div id="stage"><canvas id="gl" aria-label="Glowing shapes that move with the music"></canvas><h1>Lantern Drift</h1><p id="msg" role="status">Press play for the built-in music, open your own, or use the mic</p></div>
-<style>
-#bar{background:var(--bar);padding:10px max(16px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:grid;gap:10px}
-.row{display:flex;gap:10px;align-items:center}
-#play{background:var(--hot);color:#2a0f08;border:0;font-weight:700;width:84px;flex:none}
-#name{flex:1 1 30%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#time{font-variant-numeric:tabular-nums;color:var(--dim);font-size:14px;flex:none}
-#seek{flex:1 1 40%}.vol{flex:0 0 130px;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim)}
-#cyc{flex:1 1 220px;display:flex;align-items:center;gap:12px}#cyc input{max-width:420px}#every{flex:none;width:104px;color:var(--dim);font-size:14px}
-.row button{flex:none}
-@media(max-width:760px){.row{flex-wrap:wrap}#name{flex:1 1 40%}#seek{order:5;flex:1 1 50%}#time{order:6}.vol{order:7;flex-basis:110px}#mix button{flex:1 1 30%}#cyc{flex-basis:100%}#cyc input{max-width:none}}
-@media(max-height:480px){#mix{display:none}}
-</style>
+<div id="stage"><canvas id="gl" aria-label="Glowing shapes that move with the music"></canvas>
+<div id="home"><h1>Lantern Drift</h1><div id="pick"><button id="goClassic"><b>Classic</b><span>On this screen</span></button><button id="goXR" disabled><b>XR</b><span id="xrWhy">Looking for glasses</span></button></div></div>
+<div id="top"><button id="back">Back</button><button id="fresh" hidden title="Reload to get the newest version">Update ready</button><button id="menu" aria-haspopup="dialog">Menu</button></div>
+<p id="msg" role="status"></p></div>
 <div id="bar">
-<div class="row"><button id="play">Play</button><button id="prev" aria-label="Previous track">Prev</button><button id="next" aria-label="Next track">Next</button><span id="name">Lantern</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in track" disabled hidden><span id="time" hidden></span><label class="vol">Volume<input id="vol" type="range" min="0" max="100" value="70"></label><button id="jam" aria-pressed="false" title="Draw looping lines in the air in XR, or on the picture here">Make music</button><button id="link" aria-pressed="false" title="Follow whatever this device is playing, through the Lantern Helper app">Device sound</button><button id="cast" aria-pressed="false" title="Trial: pick an app, tab or screen in the browser's own sharing window and follow its sound">Share sound</button><button id="mic" aria-pressed="false" title="React to sound in the room">Mic</button><button id="open">Open music</button><input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.html,text/html,application/octet-stream" multiple hidden></div>
-<div class="row" id="mix"><label id="cyc">Cycle<input id="cycle" type="range" min="0" max="100" value="50" title="How often the look changes. Far left is off"><output id="every" for="cycle"></output></label><button id="shuf" title="Change the look now (N)">Next look</button><button id="full" title="Full screen (F)">Full screen</button><button id="tape" hidden title="Save the last few seconds that Lantern Helper sent, to help tune the picture">Save sound sample</button><button id="fresh" hidden title="Reload to get the newest version">Update ready</button><button id="xr" aria-pressed="false" title="Open in XR glasses or a headset (X)">XR</button></div>
-</div></div>
+<button id="link" class="x" aria-pressed="false">Device sound</button><button id="cast" aria-pressed="false">Share sound</button><button id="mic" class="c" aria-pressed="false">Mic</button><button id="jam" aria-pressed="false">Make music</button><a id="helper" hidden>Open Lantern Helper</a><i></i>
+<button id="full" class="c">Full screen</button><button id="xr" class="x" aria-pressed="false">XR</button>
+</div>
+<dialog id="box" aria-labelledby="boxT"><header><h2 id="boxT">Settings</h2><button id="shut">Close</button></header>
+<label>New look<output id="every" for="cycle"></output><input id="cycle" type="range" min="0" max="60"></label>
+<label>Make music volume<output id="loudT" for="vol"></output><input id="vol" type="range" min="0" max="100" value="70"></label>
+<ul><li><a href="https://github.com/evajurman/lantern-drift#readme" target="_blank" rel="noopener">How everything works<span>Every gesture and control</span></a></li><li><a href="https://github.com/evajurman/lantern-drift/releases/tag/helper" target="_blank" rel="noopener">Get Lantern Helper<span>The Android app behind Device sound</span></a></li><li><a href="https://github.com/evajurman/lantern-drift" target="_blank" rel="noopener">Code on GitHub</a></li></ul>
+<footer><span id="ver"></span><button id="check">Check for updates</button></footer></dialog>
+</div>
 <script>{
+const BUILD=20261228.1; // goes up with every release, together with build.txt
 const $=i=>document.getElementById(i),app=$('app'),cv=$('gl');
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const FLOWS=['Bloom','Whirlpool','Twin eddies','Ripple glass','Slow fall','Silk','Pinwheel','Undertow'];
@@ -67,13 +84,13 @@ const COLORS={
  'Hibiscus':['#0a0307','#6a0d3a','#e2265f','#ff8aa0','#fff3e4','#f5b82e']};
 const CN=Object.keys(COLORS);
 let saved={};try{saved=JSON.parse(localStorage.getItem('lantern')||'{}')||{}}catch{}
-const S={flow:0,shape:6,color:0,cycle:50};
+const S={flow:0,shape:6,color:0,every:4}; // every: seconds between looks, 0 is never
 for(const[k,n]of[['flow',FLOWS.length],['shape',SHAPES.length],['color',CN.length]])if(Number.isInteger(saved[k])&&saved[k]>=0&&saved[k]<n)S[k]=saved[k];
-if(saved.cycle>=0&&saved.cycle<=100)S.cycle=saved.cycle;else if(saved.hold)S.cycle=0;if([0,1,2].includes(saved.tune))S.tune=saved.tune;if(saved.vol>=0&&saved.vol<=100)$('vol').value=saved.vol;
-const save=()=>{try{localStorage.setItem('lantern',JSON.stringify({...S,tune,vol:+$('vol').value}))}catch{}};
+if(saved.every>=0&&saved.every<=60)S.every=saved.every;if(saved.vol>=0&&saved.vol<=100)$('vol').value=saved.vol;
+const save=()=>{try{localStorage.setItem('lantern',JSON.stringify({...S,vol:+$('vol').value}))}catch{}};
 
 /* ---------- sound ---------- */
-let ac,bus,out,anL,anR,el,song,tune=0,playing=false,list=[],cur=-1,timer,step=0,nextT=0,echo,noise,url,mic=null,split,micIn,micUp;
+let ac,bus,out,anL,anR,song,playing=false,timer,step=0,nextT=0,echo,noise,mic=null,split,micIn,micUp;
 function initAudio(){
   if(ac)return;
   ac=new(window.AudioContext||window.webkitAudioContext)();
@@ -82,82 +99,24 @@ function initAudio(){
   for(const a of[anL,anR]){a.fftSize=2048;a.smoothingTimeConstant=.72}
   bus.channelCount=2;bus.channelCountMode='explicit';
   bus.connect(sp);sp.connect(anL,0);sp.connect(anR,1);bus.connect(out);out.connect(ac.destination);
-  el=new Audio();ac.createMediaElementSource(el).connect(bus);
-  el.onended=()=>track(cur+1);
-  el.onerror=()=>{if(cur>=0){say("This browser can't play that file. Try an MP3 or WAV.");stop()}};
   noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
 }
 const setVol=()=>{if(out)out.gain.value=($('vol').value/100)**2};
 const hz=m=>440*2**((m-69)/12);
-/* Three original tracks, played live from oscillators and noise. Each has its own output, so changing track fades the old one out. */
 function newSong(){
-  hush();const T=TUNES[tune];song=ac.createGain();const lim=ac.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=8;lim.attack.value=.004;lim.release.value=.16;
+  hush();const T=MADE;song=ac.createGain();const lim=ac.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=8;lim.attack.value=.004;lim.release.value=.16;
   song.gain.value=T.gain;song.connect(lim);lim.connect(bus);song.end=lim;
   echo=ac.createDelay(2);echo.delayTime.value=60/T.bpm*T.echo[0];const fb=ac.createGain(),lp=ac.createBiquadFilter();fb.gain.value=T.echo[1];lp.frequency.value=T.echo[2];
   echo.connect(lp);lp.connect(fb);fb.connect(echo);lp.connect(song);
   song.dirt=ac.createWaveShaper();song.dirt.curve=Float32Array.from({length:1025},(_,i)=>Math.tanh((i/512-1)*5));song.dirt.oversample='2x';const d=ac.createGain();d.gain.value=.3;song.dirt.connect(d);d.connect(song);
-  song.fb=fb;step=0;nextT=ac.currentTime+.06;if(tune===JAM)J.open()}
+  song.fb=fb;step=0;nextT=ac.currentTime+.06;J.open()}
 function hush(){if(!song)return;const o=song;song=null;o.gain.cancelScheduledValues(ac.currentTime);o.gain.setTargetAtTime(0,ac.currentTime,.12);setTimeout(()=>o.end.disconnect(),1200)}
-function tone(t,m,len,type,g,cut,pan,wet,o2={}){
-  const o=ac.createOscillator(),f=ac.createBiquadFilter(),a=ac.createGain(),p=ac.createStereoPanner();
-  o.type=type;o.frequency.value=hz(m);o.detune.value=pan*9;f.frequency.setValueAtTime(cut,t);if(o2.q)f.Q.value=o2.q;if(o2.to)f.frequency.exponentialRampToValueAtTime(o2.to,t+len*.8);p.pan.value=pan;
-  const at=o2.rise||(len>1?Math.min(.6,len*.25):.008);
-  a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(g,t+at);a.gain.exponentialRampToValueAtTime(.0008,t+len);
-  o.connect(f);f.connect(a);a.connect(p);p.connect(o2.dirt?song.dirt:song);if(wet)p.connect(echo);o.start(t);o.stop(t+len+.05);
-}
-function thump(t,g,from,to,len){const o=ac.createOscillator(),a=ac.createGain();o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+len*.38);
-  a.gain.setValueAtTime(g,t);a.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(a);a.connect(song);o.start(t);o.stop(t+len+.03)}
-function hiss(t,g,type,freq,len,pan=0,rise=0){const n=ac.createBufferSource(),f=ac.createBiquadFilter(),a=ac.createGain(),p=ac.createStereoPanner();n.buffer=noise;n.loop=true;f.type=type;f.frequency.value=freq;p.pan.value=pan;
-  a.gain.setValueAtTime(rise?.0001:g,t);if(rise)a.gain.linearRampToValueAtTime(g,t+rise);a.gain.exponentialRampToValueAtTime(.0008,t+len);n.connect(f);f.connect(a);a.connect(p);p.connect(song);n.start(t,Math.random());n.stop(t+len+.03)}
-const pick=(n,k)=>{const x=Math.sin(n*127.1+k*311.7)*43758.5453;return x-Math.floor(x)}; // the same "random" choices every time
-const TUNES=[
- {name:'Lantern',bpm:92,gain:1,echo:[.75,.42,9000],play(t,step,s16){ // the original loop
-    const CH=[[45,57,60,64,71],[41,57,60,65,67],[48,55,60,64,74],[43,55,59,62,69]],ARP=[1,3,2,4,3,1,4,2,3,4,1,3,2,4,3,2];
-    const s=step%16,bar=Math.floor(step/16),c=CH[Math.floor(bar/2)%4],lay=bar%16;
-    if(s===0&&bar%2===0)c.slice(1).forEach((m,i)=>tone(t,m,s16*34,'sawtooth',.045,700,i%2?.7:-.7));
-    if([0,3,8,11].includes(s))tone(t,c[0]-12+(s===11?12:0),.42,'triangle',.34,900,0);
-    if(lay>=1)tone(t,c[ARP[s]]+(s%5===0?24:12),.28,'square',.05,2200,Math.sin(step*.7)*.8,true);
-    if(lay>=2&&(s%8===0||s===14&&bar%4===3))thump(t,.6,130,42,.32);
-    if(lay>=3&&s%4===2)hiss(t,.1,'highpass',6500,.07)}},
- {name:'Tidewater',bpm:63,gain:.95,echo:[1.5,.55,2600],play(t,step,s16){ // softer: slow swells, glassy bells, surf, a heartbeat now and then
-    const CH=[[38,57,61,64,66],[35,54,57,61,66],[43,54,59,62,69],[40,55,59,62,66],[42,57,61,64,69],[43,57,59,62,66]],BELL=[74,76,78,81,83,85,88];
-    const s=step%16,bar=Math.floor(step/16),c=CH[Math.floor(bar/2)%6],half=step%32;
-    if(half===0){c.slice(1).forEach((m,i)=>{tone(t,m,s16*42,'triangle',.085,520,i%2?.6:-.6,false,{rise:s16*11,to:900});tone(t+.05,m+12,s16*38,'sine',.022,2400,i%2?-.8:.8,true,{rise:s16*14})});
-      hiss(t+s16*4,.035,'lowpass',620,s16*26,Math.sin(bar)*.5,s16*12)}
-    if(half===0||half===20)tone(t,c[0],s16*14,'sine',.3,400,0,false,{rise:.14});
-    if(bar>=1&&pick(step,1)<(s%4===0?.42:.13)){const m=BELL[Math.floor(pick(step,2)*7)],p=pick(step,3)*1.6-.8;tone(t,m,2.6,'sine',.075,5000,p,true);tone(t,m+19,.7,'sine',.014,8000,p,true)}
-    if(bar%8>=4&&(s===0||s===3))thump(t,s?.13:.2,74,40,.4)}},
- {name:'Livewire',bpm:136,gain:.62,echo:[.75,.36,3800],play(t,step,s16){ // driving: overdriven bass and a steady kick, with a singing lead on top
-    // one row per two bars: bass note, chord, then the tune as [step, note, length in steps]
-    const SONG=[
-     [28,[52,55,59],[[0,71,3],[3,76,3],[6,79,4],[10,78,2],[12,76,4],[16,74,3],[19,76,3],[22,71,9]]],
-     [28,[52,55,59],[[0,71,3],[3,76,3],[6,79,4],[10,81,2],[12,83,7],[20,81,2],[22,79,2],[24,78,7]]],
-     [24,[48,52,55],[[0,79,3],[3,76,3],[6,72,4],[10,74,2],[12,76,6],[19,79,3],[22,76,9]]],
-     [26,[50,54,57],[[0,78,3],[3,74,3],[6,69,4],[10,71,2],[12,74,6],[18,76,2],[20,78,4],[24,81,7]]],
-     [28,[52,55,59],[[0,83,6],[6,79,4],[10,78,2],[12,79,4],[16,76,3],[19,78,3],[22,79,9]]],
-     [31,[55,59,62],[[0,83,6],[6,86,4],[10,83,2],[12,81,4],[16,79,3],[19,81,3],[22,74,9]]],
-     [33,[57,60,64],[[0,72,3],[3,76,3],[6,81,4],[10,79,2],[12,76,6],[18,79,2],[20,81,4],[24,84,7]]],
-     [35,[51,54,59],[[0,83,4],[4,81,2],[6,78,4],[10,75,2],[12,78,9],[22,75,3],[25,78,3],[28,71,4]]]];
-    const s=step%16,two=step%32,bar=Math.floor(step/16),lay=bar%48,[root,ch,tune]=SONG[Math.floor(bar/2)%8];
-    const calm=lay>=32&&lay<40,full=lay>=16&&!calm; // 16 bars lighter, 16 full, 8 calm, 8 full
-    const B=[1,0,1,1,0,1,0,1,1,0,1,0,1,1,0,1],AR=[0,1,2,1,0,2,1,2];
-    if(two===0)ch.forEach((m,i)=>tone(t,m,s16*35,'sawtooth',calm?.085:.05,calm?900:1300,(i-1)*.7,false,{rise:s16*3}));
-    if(calm){if(two===0)tone(t,root+12,s16*30,'triangle',.3,500,0,false,{rise:.05})}
-    else if(B[s])tone(t,root+(s===7||s===13?12:0),s16*1.15,'sawtooth',.34,520+700*(.5+.5*Math.sin(step*.049)),0,false,{dirt:true,q:2.5,to:260});
-    if(s%4===0&&(!calm||s===0)){thump(t,calm?.35:.6,190,48,.22);if(!calm)hiss(t,.16,'highpass',2500,.015)}
-    if(lay>=2&&!calm&&(s===4||s===12)){hiss(t,.34,'bandpass',1800,.15);thump(t,.2,300,170,.1)}
-    if(!calm)hiss(t,s%4===2?.13:.045,'highpass',8200,s%4===2?.08:.03,s%2?.4:-.4);
-    if(lay>=8)tone(t,ch[AR[s%8]]+12,s16*1.6,'square',calm?.03:.04,calm?1500:2400,Math.sin(step*.5)*.7,true,{to:700}); // a quiet ripple of chord notes
-    for(const[at,m,len]of tune)if(at===two){const d=s16*len+.12,g=full?.12:calm?.1:.085,cut=full?3600:2000;
-      for(const pan of[-.35,.35])tone(t,m,d,'sawtooth',g,cut,pan,pan>0,{rise:.018,to:cut*.55});tone(t,m,d,'triangle',g*1.5,5000,0,true,{rise:.018});
-      if(full&&lay>=24)tone(t,m-12,d,'square',g*.4,1600,0,false,{rise:.02})}
-    if(calm&&lay>=38&&s%2===0)hiss(t,.03+.05*(two/32),'highpass',5000,.05,s%4?.5:-.5)}}];
 /* ---------- make music: lines drawn in the air become the figure ----------
    Pinch the air and draw: height is pitch, and the way the hand moves is the rhythm. Let go and the line loops at its own length, as six real strands of the sculpture.
    Pinch a line to hold it: put it somewhere else (up and down shifts its notes), pull it with both hands, or flick it away. A quick pinch spotlights it, and that is where a line is worked on: its notes can be moved one by one, and holding it while twisting a wrist turns through its sounds (right hand) or its speeds (left hand).
    The base is a line too. One appears under the first thing drawn, its notes can be moved, it can be thrown out, and any line tuned to `bass` takes its place. Pinch the light in the middle: up is harder, sideways goes from near to dreamy, and a quick pinch changes the scale.
    Everything lands on a fine grid in a five-note scale, so nothing can come out wrong. */
-const JAM=TUNES.length,jamOn=()=>playing&&cur<0&&tune===JAM&&!mic&&!cast&&!linkWant,jamNow=()=>ac.currentTime;
+const jamOn=()=>playing&&!mic&&!cast&&!linkWant,jamNow=()=>ac.currentTime;
 const strike3=new Float32Array(42),beads=new Float32Array(84),SLOTS=7,PTS=64,lineTex=new Float32Array(PTS*SLOTS*4),style3=new Float32Array(SLOTS*4);
 const J=(()=>{
 const TAU=Math.PI*2,clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),mix=(a,b,t)=>a+(b-a)*t,mod=(a,b)=>((a%b)+b)%b,blend=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t));
@@ -270,7 +229,7 @@ function pinchNote(b,h,now){const l=b.l,at=beadAt(l,b.n).t,T=l.notes.map(n=>bead
 // put a line down where it was carried: height moves all of its notes together
 function place(l){const s=l.shift||0;l.y0=baseOf(l)+l.off[1]-s*stepOf(l);for(const q of l.pts)q.p=q.p.map((v,i)=>v+l.off[i]);for(const n of l.notes)n.d+=s;l.mid+=s;l.off=[0,0,0];l.shift=0;sure.placed=true}
 const stretch=(a,k)=>{const l=a.l,z=clamp(a.size*k,.4,2.2),f=z/a.size;l.size=z;l.ys=a.ys*f;l.y0=a.c[1]+(a.y0-a.c[1])*f;l.pts.forEach((q,i)=>q.p=a.pts[i].map((v,n)=>a.c[n]+(v-a.c[n])*f));measure(l)};
-const spot=l=>{solo=solo===l?null:l;sure.solo=true};
+const spot=l=>{solo=solo===l?null:l;sure.solo=true;if(!xr)say(solo?'Working on one line. Scroll for its sound, Shift and scroll for its speed, drag its rings to change notes. Click empty space to go back.':'')};
 function spread(l){l.notes.sort((a,b)=>a.r-b.r);l.notes.forEach((n,i)=>n.len=Math.min(12,(l.notes[i+1]?.r??l.dur)-n.r))}
 // tuned to bass, a line also slows right down: four long notes read off its shape, a bar each, like the base that comes by itself. Tuned to anything else it gets its own rhythm back
 function slow(l){const st=Math.floor(step/16)*16,y0=baseOf(l);l.orig={cuts:l.cuts,rate:l.rate||0,notes:l.notes,st:l.st,dur:l.dur,t:l.pts.map(q=>q.t),y0,mid:l.mid};l.st=st;l.dur=64;for(const q of l.pts)q.t=st+63*q.c/(l.len||1);
@@ -361,27 +320,37 @@ function tags(dt,room,x,y,per){const s=hand3,out=[],o=room([0,0,0]),put=(t,p,h,a
   if(hint!==null&&hintA>.02&&!label&&!dials.length)put(hint,up(o,.168),.0165,hintA*.85*(pens.size?.25:1));return out}
 const ALL=[...TUNE,...SPEED,'louder','quieter','pull','move the note','let go to remove','harder','gentler','near','dreamy',...SCALES.flatMap(c=>[c.name,c.notes]),...Object.values(HINT)];
 return{open,tick,play,frame,wires,tags,corner,ALL,carrying:()=>[...acts.values()].some(a=>a.kind==='carry'),mood:()=>[hard(),clamp(side*2-1),Math.min(.7,Math.hypot(feel-.46,side-.5)*1.15)],get bpm(){return 15/U},log,get L(){return L},get pens(){return pens},get acts(){return acts},get gone(){return gone},get solo(){return solo},get scale(){return SCALES[scale].name},SCALES,rescale,dials,turn:(d,left)=>{if(!solo)return false;const l=solo;turn(l,left?'left':'right',d);settled(l);return true},marks,beadAt,isBase,setFeel,get feel(){return[feel,side]},retune}})();
-TUNES.push({name:'Your music',get bpm(){return J.bpm},gain:1,echo:[.75,.3,3200],play:(t,step)=>J.tick(t,step)});
-function beat(until=ac.currentTime+(xr&&jamOn()?.07:.15)){if(!song)return;const T=TUNES[tune],s16=60/T.bpm/4;while(nextT<until){T.play(nextT,step,s16);step++;nextT+=s16}}
+const MADE={get bpm(){return J.bpm},gain:1,echo:[.75,.3,3200],play:(t,step)=>J.tick(t,step)};
+function beat(until=ac.currentTime+(xr&&jamOn()?.07:.15)){if(!song)return;const T=MADE,s16=60/T.bpm/4;while(nextT<until){T.play(nextT,step,s16);step++;nextT+=s16}}
 /* Lantern Helper (the Android app in helper/) sees the shape of whatever the device is playing and passes it over on this device only. */
 const HELPER='ws://127.0.0.1:47831/',NF=1024,FR=new Float32Array(NF),FI=new Float32Array(NF),HANN=Float32Array.from({length:NF},(_,i)=>.42-.5*Math.cos(i/NF*6.2832)+.08*Math.cos(i/NF*12.566));
 let link3=null,linkAt=0,linkWant=false,linkTry;
-function linkOff(){linkWant=false;clearTimeout(linkTry);const w=link3;link3=null;if(w){w.onclose=null;w.close()}}
-function linkOpen(first){
-  let ok=false;const w=new WebSocket(HELPER);w.binaryType='arraybuffer';
+function linkOff(){linkWant=false;clearTimeout(giveUp);clearTimeout(linkTry);const w=link3;link3=null;if(w){w.onclose=null;w.close()}}
+function linkOpen(first,quiet){
+  let ok=false;const w=new WebSocket(HELPER);w.quiet=quiet;w.binaryType='arraybuffer';
   const quit=setTimeout(()=>{if(!ok)w.close()},first?25000:4000); // the browser may be asking for permission
-  w.onopen=()=>{ok=true;clearTimeout(quit);if(!linkWant){w.close();return}
-    if(first){if(playing)halt3();playing=true;say('')}link3=w;tl.fill(0);fd.fill(0);ui();wake()};
+  w.onopen=()=>{ok=true;clearTimeout(giveUp);$('helper').hidden=true;try{localStorage.setItem('lantern-linked',1)}catch{}clearTimeout(quit);if(!linkWant){w.close();return}
+    if(playing)halt3();playing=true;say('');link3=w;tl.fill(0);fd.fill(0);ui();wake()};
   w.onmessage=e=>{if(w===link3)hear3(new Uint8Array(e.data))};
   w.onclose=()=>{clearTimeout(quit);if(link3===w)link3=null;if(!linkWant)return;
     if(ok||!first){tl.fill(0);fd.fill(0);linkTry=setTimeout(()=>linkOpen(false),1500);return} // helper restarted: pick it up again
-    linkWant=false;ui();say("Couldn't reach Lantern Helper. Open it, press Start listening, then press Device sound again.")}}
+    unreached(w.quiet)}}
 function halt3(){const w=linkWant;stop();linkWant=w} // stop whatever was playing, keep the link
-function toggleLink(){if(linkWant){const on=!!link3;linkOff();if(on)stop();else ui();return}linkWant=true;ui();say('Connecting to Lantern Helper. Allow it if the browser asks.');
-  try{linkOpen(true)}catch{linkWant=false;ui();say("This browser won't connect to Lantern Helper.")}}
+/* the helper answers lanterndrift://listen by asking Android for the sound, then steps back. Without it, the browser goes to its download page */
+const GET='https://github.com/evajurman/lantern-drift/releases/tag/helper',ASK='intent://listen#Intent;scheme=lanterndrift;package=io.github.evajurman.lanternhelper;S.browser_fallback_url='+encodeURIComponent(GET)+';end';
+const phone=!/Windows|Macintosh|iPhone|iPad|CrOS/.test(navigator.userAgent)&&(navigator.userAgentData?.platform!=='Linux'||!!navigator.xr); // glasses can pass themselves off as a Linux computer
+let giveUp;
+function unreached(quiet){
+  if(quiet||!phone){linkWant=false;ui();if(!quiet)say('Device sound needs Lantern Helper, which runs on Android phones and glasses.');return}
+  $('helper').hidden=false;say('Opening Lantern Helper. Say yes when Android asks, then come back here.');
+  clearTimeout(giveUp);giveUp=setTimeout(()=>{if(link3||!linkWant)return;linkOff();ui();say("Couldn't reach Lantern Helper. Open it, press Start listening, then press Device sound again.")},90000);
+  linkTry=setTimeout(()=>linkOpen(false),1500);location.href=ASK}
+function reach(quiet){linkWant=true;ui();if(!quiet)say('Connecting to Lantern Helper. Allow it if the browser asks.');
+  try{linkOpen(true,quiet)}catch{linkWant=false;ui();if(!quiet)say("This browser won't connect to Lantern Helper.")}}
+function toggleLink(){if(linkWant){const on=!!link3;linkOff();$('helper').hidden=true;say('');if(on)stop();else ui();return}reach(false)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&linkWant&&!link3&&!$('helper').hidden){clearTimeout(linkTry);linkOpen(false)}});
 let same3='',sameAt=0,stuck3=false;let even3=0,ref3=.05,env3=0,low3=0,lowTop=.02,snap3=0,hi3=null,lo3=0;const FD=new Float32Array(1024);const RAW=new Float32Array(NF),MATCH=.06;
-const tape=[];let ran3=null;const heard3={all:0,stuck:0};
-function hear3(u){if(trial){tape.push([performance.now(),u.slice()]);if(tape.length>900||tape.at(-1)[0]-tape[0][0]>8000)tape.shift()} /* test versions keep the last 8 s, only on this device, until you save it */  // a snapshot of 1024 samples around 128. Newer helpers put 8 bytes in front with the true loudness
+function hear3(u){ // a snapshot of 1024 samples around 128. Newer helpers put 8 bytes in front with the true loudness
   if(u[0]===3&&u.length!==NF)return flow3(u);
   const head=u.length>NF&&u[0]===2?8:0;let flag=head?u[1]:0;const now=performance.now(),dt=Math.min(.1,(now-linkAt)/1000);linkAt=now;
   const rmsMb=head?(u[4]<<24>>16)|u[5]:-9600;let ends=0,mids=0;for(let i=head;i<head+NF;i++){const v=u[i];if(v===0||v===255)ends++;else if(v===127||v===128)mids++}
@@ -393,7 +362,6 @@ function hear3(u){if(trial){tape.push([performance.now(),u.slice()]);if(tape.len
   /* Android can get stuck handing over one frozen moment again and again, only starting at a different point in it (seen on the XREAL Aura). Its total and energy then never change, which real sound can't do */
   {let a=0,b=0;for(let i=head;i<head+NF&&i<u.length;i++){a+=u[i];b+=u[i]*u[i]}const sign=a+' '+b;if(sign!==same3){same3=sign;sameAt=now}
     const was=stuck3;stuck3=peak>=.024&&now-sameAt>700;if(stuck3&&!was)say('Lantern Helper is stuck on one frozen moment of sound. In the helper, stop listening, then start it again.');else if(was&&!stuck3)say('')}
-  if(trial){heard3.all++;if(stuck3)heard3.stuck++}
   if(flag&8||peak<.024||stuck3)peak=0;
   let loud=peak;if(peak&&flag&2&&!(flag&1))loud=10**(((u[2]<<24>>16)|u[3])/2000); // normalized shape: the header knows how loud it really was
   if(flag&4||hot&&head)loud=10**(((u[4]<<24>>16)|u[5])/2000)*2;
@@ -416,31 +384,31 @@ function hear3(u){if(trial){tape.push([performance.now(),u.slice()]);if(tape.len
   lowTop=Math.max(low,lowTop*Math.exp(-dt/12),.004);snap3=Math.max(snap3*Math.exp(-dt/.05),(low-low3)/lowTop);low3+=(low-low3)*(1-Math.exp(-dt/.09));
   for(let i=0;i<1024;i++){const k=i>>1,db=20*Math.log10(Math.hypot(FR[k],FI[k])/NF+1e-7),v=Math.min(255,Math.max(0,(db+100)/70*255));FD[i]+=(v-FD[i])*(1-Math.exp(-dt/(v>FD[i]?.02:.07)));fd[i]=FD[i]}} // same scale as the browser's own analyser
 const say=t=>{$('msg').textContent=t};
-function ui(){awake();$('jam').setAttribute('aria-pressed',jamOn());$('play').textContent=playing?'Pause':'Play';$('seek').disabled=cur<0;$('seek').hidden=$('time').hidden=cur<0||!!mic||!!cast||linkWant;$('cast').setAttribute('aria-pressed',!!cast);$('cast').textContent=cast?'Sharing sound':'Share sound';$('link').setAttribute('aria-pressed',linkWant);$('link').textContent=link3?'Device sound is on':linkWant?'Connecting':'Device sound';$('mic').setAttribute('aria-pressed',!!mic);$('mic').textContent=mic?'Mic is on':'Mic';$('name').textContent=mic?'Listening to the room':cast?'Following shared sound':linkWant?'Following this device':cur<0?TUNES[tune].name:list[cur].name.replace(/\.[^.]+$/,'')}
-async function start(){
-  micOff();castOff();linkOff();try{initAudio();await ac.resume();
-    if(cur>=0)await el.play();else{clearInterval(timer);if(!song)newSong();nextT=Math.max(nextT,ac.currentTime+.06);timer=setInterval(()=>beat(),40);beat()}
-    playing=true;say('');wake()}catch(e){if(e.name!=='AbortError')say("Couldn't start the sound. Press play again, or try another file.")}
+function ui(){awake();const put=(id,on,text)=>{$(id).setAttribute('aria-pressed',on);$(id).textContent=text};
+  put('jam',jamOn(),'Make music');put('cast',!!cast,cast?'Stop sharing':'Share sound');put('link',linkWant,link3?'Device sound is on':linkWant?'Connecting':'Device sound');put('mic',!!mic,mic?'Mic is on':'Mic')}
+async function start(){ // begin making music
+  micOff();castOff();linkOff();try{initAudio();await ac.resume();clearInterval(timer);if(!song)newSong();nextT=Math.max(nextT,ac.currentTime+.06);timer=setInterval(()=>beat(),40);beat();
+    playing=true;say('');wake()}catch{say("Couldn't start the sound. Press Make music again.")}
   ui()}
-/* trial: the browser's own sharing window, which needs no helper app. Only the sound is used; the picture is asked for as small as possible, because browsers won't share sound alone */
+/* the browser's own sharing window: another tab, a window or the whole screen. Only the sound is used; the picture is asked for as small as possible, because browsers won't share sound alone */
 let cast=null,castIn,castUp,castPeak=0,castRms=0;
 function castOff(){if(!cast)return;const m=cast;cast=null;castIn?.disconnect();castUp?.disconnect();castIn=castUp=null;m.getTracks().forEach(t=>t.stop())}
 async function castOn(){
   if(cast){stop();return}
-  const md=navigator.mediaDevices;if(!md?.getDisplayMedia){say("This browser doesn't let web pages share sound. Use Device sound with Lantern Helper instead.");return}
+  const md=navigator.mediaDevices;if(!md?.getDisplayMedia){say("This browser doesn't let web pages share sound. Try Chrome or Edge on a computer.");return}
+  say('Pick a tab, a window or your whole screen, and leave its sound switched on.');
   const sound={echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false};
   let m;try{
     try{m=await md.getDisplayMedia({video:{width:{max:320},height:{max:320},frameRate:{max:2}},audio:sound,systemAudio:'include',windowAudio:'system',selfBrowserSurface:'exclude'})}
     catch(e){if(!(e instanceof TypeError||e.name==='OverconstrainedError'))throw e;m=await md.getDisplayMedia({video:true,audio:true})}
-  }catch(e){say(e.name==='NotAllowedError'?`Sharing was cancelled or isn't allowed here (${e.message||e.name}).`:`Sharing didn't start (${e.name}: ${e.message}).`);return}
+  }catch(e){say(e.name==='NotAllowedError'?'':`Sharing didn't start (${e.name}: ${e.message}).`);return}
   const a=m.getAudioTracks()[0],v=m.getVideoTracks()[0],kind=v?.getSettings?.().displaySurface||'unknown';
-  if(!a){m.getTracks().forEach(t=>t.stop());say(`Sharing worked, but the browser gave only the picture and no sound (shared: ${kind}). If there was a sound switch in the sharing window, turn it on and try again.`);return}
+  if(!a){m.getTracks().forEach(t=>t.stop());say(kind==='browser'?'That tab came without its sound. Try again and switch on "Also share tab audio".':'That came without sound. Try again and switch on the sound in the sharing window, or pick the tab the music is in.');return}
   try{if(playing)stop();initAudio();await ac.resume();cast=m;castPeak=0;castRms=0;
     castIn=ac.createMediaStreamSource(new MediaStream([a]));castUp=ac.createGain();castIn.connect(castUp);castUp.connect(split); // for the picture only: never sent to the speakers or saved
     m.getTracks().forEach(t=>t.onended=()=>{if(cast===m){stop();say('Sharing ended.')}});
-    playing=true;say('Sharing started. Listening for sound.');wake();
-    setTimeout(()=>{if(cast!==m)return;awake();const q=a.getSettings?.()||{},about=`shared: ${kind}, ${q.sampleRate||'?'} Hz, ${q.channelCount||'?'} channels${a.muted?', muted':''}`;
-      say(castPeak>.0005?`Share sound works (${about}).`:`Sharing works, but it is silent (${about}). Is music playing? Some apps keep their sound private.`)},6000)
+    playing=true;say('');wake();
+    setTimeout(()=>{if(cast===m&&castPeak<=.0005)say('Sharing works, but it is silent. Is the music playing? Some apps keep their sound private.')},6000)
   }catch(e){castOff();say(`Couldn't use the shared sound (${e.name}: ${e.message}).`)}
   ui()}
 function level3up(peak){ // bring any app to the usual loudness of the built-in songs, slowly enough that loud and soft stay different
@@ -457,16 +425,7 @@ async function micOn(){
     playing=true;say('');wake()
   }catch(e){say(e.name==='NotFoundError'?'No microphone found on this device.':e.name==='NotAllowedError'?"Microphone is blocked. Allow it for this site in your browser or app settings, then press Mic again.":"Couldn't start the microphone. Another app may be using it.")}
   $('mic').disabled=false;ui()}
-function stop(){playing=false;micOff();castOff();linkOff();clearInterval(timer);el?.pause();ac?.suspend();ui()}
-function skip(d){ // the built-in tracks come first, then any files you opened
-  const n=TUNES.length,all=n+list.length,at=((cur<0?tune:n+cur)+d+all)%all;
-  if(at>=n){track(at-n);return}
-  el?.pause();cur=-1;tune=at;if(ac)hush();save();if(playing||mic||cast||linkWant)start();else ui()}
-function track(i){if(!list.length)return;clearInterval(timer);if(ac)hush();cur=(i+list.length)%list.length;if(url)URL.revokeObjectURL(url);el.src=url=URL.createObjectURL(list[cur]);start()}
-function add(files){const page=[...files].find(f=>f.type==='text/html'||/\.html?(\.txt)?$/i.test(f.name));if(page)return tryOut(page);const a=[...files].filter(f=>/^audio|^video/.test(f.type)||/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name));
-  if(!a.length){say('No audio files there. MP3, M4A, WAV, OGG and FLAC work in most browsers.');return}initAudio();const at=list.length;list.push(...a);track(at)}
-const fmt=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
-
+function stop(){playing=false;micOff();castOff();linkOff();clearInterval(timer);ac?.suspend();ui()}
 /* ---------- analysis ---------- */
 const N=512,L=new Float32Array(N),R=new Float32Array(N),SP=new Float32Array(64),tl=new Float32Array(2048),tr=new Float32Array(2048),fd=new Uint8Array(1024);
 let gate=1,hush3=1,agc=.3,bass=0,avg=0,hit=0,level=0;
@@ -478,7 +437,7 @@ function flow3(u){
   const now=performance.now(),d=new DataView(u.buffer,u.byteOffset),n=(u.length-8)>>2;let sum=0;
   for(let i=0;i<n;i++){const a=d.getInt16(8+i*4,true)/32768,b=d.getInt16(10+i*4,true)/32768;ringL[ringAt]=a;ringR[ringAt]=b;ringAt=(ringAt+1)&8191;sum+=a*a+b*b}
   const e=Math.sqrt(sum/(2*n||1)),t=n/48000;if(e>.0006)usual3=usual3?usual3+(e-usual3)*(1-Math.exp(-t/(e>usual3?2:15))):e; // its usual loudness, so any music app matches the built-in songs while loud and soft stay different
-  linkAt=flowAt=now;const p=!!(u[1]&1);if(p!==private3){private3=p;say(p?"This music app won't share its sound with other apps. Try a different one, or use Mic.":'')}}
+  linkAt=flowAt=now;const p=!!(u[1]&1);if(p!==private3){private3=p;say(p?"This music app won't share its sound with other apps. Try a different one.":'')}}
 function wire3(ring){const sm=new Float32Array(1024),re=new Float32Array(FW),im=new Float32Array(FW),win=Float32Array.from({length:FW},(_,i)=>.42-.5*Math.cos(6.283185*i/FW)+.08*Math.cos(12.56637*i/FW)),co=Float32Array.from({length:FW/2},(_,i)=>Math.cos(6.283185*i/FW)),si=Float32Array.from({length:FW/2},(_,i)=>-Math.sin(6.283185*i/FW));
   const up=()=>usual3?Math.min(16,.072/usual3):0;
   return{getFloatTimeDomainData(o){const g=up();for(let i=0;i<FW;i++)o[i]=ring[(ringAt-FW+i)&8191]*g},
@@ -741,8 +700,7 @@ let xr=null,xrRef,xrLast=0,xrClear=0,yaw=null,mid=[0,0,0],big3=1,swell=0,dustB,w
 let STRANDS=42;const near3=true,close3=1,NEAR=.46;let own3=1.6,hand3=1.6,palm3=1.15,eye3=null,zoom3=1,goodT=0,wait3=20,sn=0,look3=new Float32Array(16),holdT=[],solidB;const hs={catch:8,wind:6,reach:5},solid3=new Float32Array(9000),fing3=new Float32Array(160),side3=new Float32Array([1,0,0,1,0,0]),calm3=new Float32Array([1,1]),here3=new Float32Array(2),pace3=[0,0];const FORMS=6,MAXS=84,SEGS=260,VSEGS=120,SIZE=.46,histRow=new Float32Array(512);
 let P={},tex=[],fbo=[],W=0,H=0,pp=0,scale=1,half,quad,lb,buf=new Float32Array(5*12*300),raf=0,last=0,T=0,slow=0,lost=false;
 let fa=S.flow,fbn=S.flow,fm=1,sa=S.shape,sb=S.shape,sm=1,pal=COLORS[CN[S.color]].map(rgb),soft=SOFT[S.shape],changeAt=0;
-const period=()=>45*(4/45)**((S.cycle-1)/99); // seconds between looks
-changeAt=S.cycle?period():0;
+const period=()=>S.every;changeAt=period();
 function prog(v,f){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
   gl.bindAttribLocation(p,0,'a');gl.bindAttribLocation(p,1,'b');gl.linkProgram(p);const u={};return{p,u:n=>u[n]??=gl.getUniformLocation(p,n)}}
 function setup(){pool3=[];free3=[];half=gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float');P={warp:prog(VS,WARP),line:prog(LV,LF),show:prog(VS,SHOW),strand:prog(STRAND,STRANDF),veil:prog(VEIL,VEILF),sim:prog(VS,SIM),grip3:prog(VS,CATCH),solid:prog(SOLID,SOLIDF),wire:prog(WIRE,WIREF),dust:prog(DUST,DUSTF),tag:prog(TAG,TAGF)};wireB=gl.createBuffer();
@@ -802,9 +760,9 @@ function sparks(amt,wide,t){
 function tri(){gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.disableVertexAttribArray(1);gl.drawArrays(gl.TRIANGLES,0,3)}
 function draw(dt){
   const k=Math.min(3,dt*60),asp=W/H;T+=dt*st.speed;listen(T);if(!xr&&jamOn()){J.play(dt,flatHands(),6);J.frame(dt)}
-  const quick=S.cycle?Math.min(1,period()/7):1;fm=Math.min(1,fm+dt/3.5/quick);sm=Math.min(1,sm+dt/2.5/quick);soft+=(SOFT[sb]-soft)*(1-Math.exp(-dt*1.5));if(sb===7||sm<1&&sa===7)move(dt,T);
+  const quick=S.every?Math.min(1,period()/7):1;fm=Math.min(1,fm+dt/3.5/quick);sm=Math.min(1,sm+dt/2.5/quick);soft+=(SOFT[sb]-soft)*(1-Math.exp(-dt*1.5));if(sb===7||sm<1&&sa===7)move(dt,T);
   const want=wantPal(),pe=1-Math.exp(-dt*1.4);pal=pal.map((c,i)=>c.map((v,j)=>v+(want[i][j]-v)*pe));
-  if(S.cycle&&!xr&&(changeAt-=dt)<0)shuffle();
+  if(S.every&&!xr&&(changeAt-=dt)<0)shuffle();
   if(xr)return; // glasses and headsets get the 3D scene instead
   gl.viewport(0,0,W,H);gl.disable(gl.BLEND);const to=1-pp;
   gl.bindFramebuffer(gl.FRAMEBUFFER,fbo[to]);let p=P.warp;gl.useProgram(p.p);gl.bindTexture(gl.TEXTURE_2D,tex[pp]);
@@ -830,12 +788,10 @@ function shuffle(){ // every shape gets a turn before any repeats
   if(!bag.length)bag=SHAPES.map((_,i)=>i).filter(i=>i!==S.shape).sort(()=>Math.random()-.5);
   fa=fbn;fbn=S.flow=other(FLOWS.length,S.flow);fm=0;sa=sb;sb=S.shape=bag.pop();sm=0;S.color=other(CN.length,S.color);
   changeAt=period();save();if(still&&!raf&&gl)for(let i=0;i<120;i++)draw(1/30)}
-tune=S.tune||0;$('name').textContent=TUNES[tune].name;
 let tick=0;
 function loop(now){
   raf=0;if(lost||xr)return;const real=(now-last)/1000;last=now;const dt=Math.min(.05,Math.max(.001,real));draw(dt);
   if(real<.5){slow+=(real-slow)*.04;if(slow>.03&&scale>.5&&now>4000){scale*=.8;slow=.016;size()}}
-  if(++tick%12===0&&cur>=0&&!mic&&!cast&&!linkWant){$('time').textContent=fmt(el.currentTime)+' / '+fmt(el.duration);if(document.activeElement!==$('seek')||!held)$('seek').value=el.duration?el.currentTime/el.duration*1000:0}
   if(playing||!still)raf=requestAnimationFrame(loop)}
 function wake(){if(gl&&!raf&&!xr){last=performance.now();raf=requestAnimationFrame(loop)}}
 
@@ -990,7 +946,7 @@ function xrFrame(now,frame){ // a mistake in here would leave black glasses, so 
   try{scene3(now,frame);bad3=0}catch(e){console.error(e);why3=String(e&&e.message||e).slice(0,140);if(++bad3===20)xr.end().catch(()=>{})}}
 function scene3(now,frame){
   const dt=Math.min(.05,Math.max(.001,(now-xrLast)/1000));xrLast=now;
-  if(playing&&cur<0&&!mic&&!cast&&!linkWant)beat(); // page timers can be slowed down while glasses are in use
+  if(jamOn())beat(); // page timers can be slowed down while glasses are in use
   draw(dt);remember(dt);swell+=(pulse3-swell)*Math.min(1,dt*(pulse3>swell?22:7));
   if(morph<1&&(morph=Math.min(1,morph+dt/morphT))===1&&queued){queued=false;shuffle()}
   const pose=frame.getViewerPose(xrRef);if(!pose)return;
@@ -1002,13 +958,13 @@ function scene3(now,frame){
       if(far<.38&&zoom3<SIZE*1.35)mid=mid.map((v,i)=>v+d[i]/far*(.38-far))}
     hand3+=(Math.min(7,Math.max(1,far/NEAR))-hand3)*Math.min(1,dt*6);palm3=hand3**.3;big3=zoom3*.25*own3;
     const now3=[e.x,e.y,e.z];eye3=eye3?eye3.map((v,i)=>v+(now3[i]-v)*Math.min(1,dt*12)):now3}
-  drift.on=!!S.cycle;if(S.cycle)drift.pace=Math.max(6,period());drifting(dt);feel(frame,dt,e);if(jamOn())jam3(frame,dt);else words3=[];
+  drift.on=!!S.every;if(S.every)drift.pace=Math.max(6,period());drifting(dt);feel(frame,dt,e);if(jamOn())jam3(frame,dt);else words3=[];
   const c=Math.cos(yaw)*big3,n=Math.sin(yaw)*big3,model=[c,0,-n,0,0,big3,0,0,n,0,c,0,...mid,1];
   // if frames run long, thin the smoke before anything stutters
   stay3+=dt;pace+=(dt-pace)*.04;goodT+=dt;const beat3=1/(xr.frameRate||72);
   if(pace>1.3*beat3&&level3<3){if(goodT<8)wait3=Math.min(300,wait3*2);level3++;goodT=0;pace=.6*beat3}
   else if(level3&&goodT>wait3&&pace<1.12*beat3){level3--;goodT=0;pace=.6*beat3}
-  layers=[8,7,5,3][level3];if(trial&&dt<.05){ran3??={frames:0,slow:0,rate:xr.frameRate||0};ran3.frames++;if(stuck3)ran3.stuck=(ran3.stuck||0)+1;if(dt>1.5*beat3)ran3.slow++;ran3.usualMs=+(pace*1000).toFixed(1);ran3.lightened=level3;ran3.sharp=+sharp3.toFixed(2);ran3.eyes=pose.views.length;ran3.size=[xr.renderState.baseLayer.framebufferWidth,xr.renderState.baseLayer.framebufferHeight]}
+  layers=[8,7,5,3][level3];
   const layer=xr.renderState.baseLayer,flat=pal.flat(),ease=morph*morph*(3-2*morph);
   gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.depthMask(true);gl.clearColor(0,0,0,xrClear?0:1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.bindTexture(gl.TEXTURE_2D,histT);
@@ -1051,8 +1007,9 @@ function scene3(now,frame){
   gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.depthMask(true);gl.clearColor(0,0,0,1)}
 let xrMode=null,xrBusy=false;
 async function findXR(){ // glasses and passthrough first, closed headsets second
-  xrMode=null;for(const m of['immersive-ar','immersive-vr'])if(!xrMode&&await navigator.xr?.isSessionSupported(m).catch(()=>false))xrMode=m}
-if(navigator.xr){findXR();navigator.xr.addEventListener?.('devicechange',findXR)}
+  let found=null;for(const m of['immersive-ar','immersive-vr'])if(!found&&await navigator.xr?.isSessionSupported(m).catch(()=>false))found=m;
+  xrMode=found;$('goXR').disabled=!found;$('xrWhy').textContent=found?'In your glasses or headset':'Not available on this device'}
+findXR();navigator.xr?.addEventListener?.('devicechange',findXR);
 /* if the last visit struggled even at its lightest, start the next one with slightly fewer pixels */
 let sharp3=1,stay3=0;try{sharp3=Math.min(1,Math.max(.6,+localStorage.getItem('lantern-sharp')||1))}catch{}
 function learn3(){if(stay3>12&&(level3===3||!level3&&sharp3<1)){sharp3=level3?Math.max(.6,sharp3*.84):Math.min(1,sharp3*1.08);try{localStorage.setItem('lantern-sharp',sharp3.toFixed(2))}catch{}}stay3=0}
@@ -1061,7 +1018,8 @@ async function toggleXR(){
   if(!gl||!xrMode){say('No XR glasses or headset found. Open this page in the browser on the glasses, then press XR.');return}
   xrBusy=true;let ses;
   try{
-    ses=await navigator.xr.requestSession(xrMode,{optionalFeatures:['hand-tracking']});if(!playing)start();
+    ses=await navigator.xr.requestSession(xrMode,{optionalFeatures:['hand-tracking']});if(!playing&&!linkWant)start(); // with nothing to follow, there is always music to make
+
     await gl.makeXRCompatible();for(let i=0;lost&&i<40;i++)await new Promise(f=>setTimeout(f,50));
     const lay=new XRWebGLLayer(ses,gl,{framebufferScaleFactor:sharp3,antialias:true,depth:true,stencil:false,alpha:true});if('fixedFoveation'in lay)lay.fixedFoveation=.5; // less work at the edges of view
     ses.updateRenderState({baseLayer:lay});
@@ -1069,7 +1027,7 @@ async function toggleXR(){
     xrClear=xrMode==='immersive-ar'&&ses.environmentBlendMode!=='opaque'?1:0;yaw=null;zoom3=SIZE;own3=hand3=.75/NEAR;big3=zoom3*.25*own3;goodT=0;wait3=20;morph=1;queued=false;later=null;goal=null;st={...BASE};phase=.02;turnNo=0;done.form=0;B3=fresh('form',newForm,formGap,5);A3=B3;formA=formB=B3.f;hue={a:S.color,b:S.color};holds.clear();palms.clear();lastAt.clear();bones.clear();trails.clear();wrap3.fill(0);pool3.forEach(p=>free3.push(p.b));pool3=[];calm();layers=8;level3=0;pace=.012;wakes=[];seen=false;
     ses.addEventListener('selectstart',e=>holds.set(e.inputSource,{t:performance.now(),far:0,d:[0,0,0]}));
     ses.addEventListener('selectend',e=>{const h=holds.get(e.inputSource);holds.delete(e.inputSource);if(h&&!h.drag&&!jamOn())shuffle()});ses.addEventListener('squeeze',()=>playing?stop():start());
-    ses.addEventListener('end',()=>{xr=null;learn3();if(bad3>=20)setTimeout(()=>say('XR stopped because of a mistake in the page: '+why3),50);bad3=0;fresh3();holds.clear();if(!seen)say("XR couldn't see your hands. Allow hand tracking for this site in the browser, then press XR again.");xrUI();size();if(still&&!playing)draw(.016);wake()});
+    ses.addEventListener('end',()=>{xr=null;learn3();if(bad3>=20)setTimeout(()=>say('XR stopped because of a mistake in the page: '+why3),50);bad3=0;holds.clear();if(!seen)say("XR couldn't see your hands. Allow hand tracking for this site in the browser, then press XR again.");xrUI();size();if(still&&!playing)draw(.016);wake()});
     cancelAnimationFrame(raf);raf=0;xr=ses;size();xrLast=performance.now();say('');xrUI();ses.requestAnimationFrame(xrFrame)
   }catch(e){ses?.end().catch(()=>{});xr=null;say(e.name==='NotAllowedError'?'XR was blocked. Allow it for this site in the browser, then press XR again.':"Couldn't start XR on this device.")}
   xrBusy=false}
@@ -1083,50 +1041,43 @@ async function awake(){
 document.addEventListener('visibilitychange',awake);
 
 /* ---------- controls ---------- */
-let held=false,idleT;
-$('play').onclick=()=>playing?stop():start();
-$('mic').onclick=micOn;$('cast').onclick=castOn;$('cast').hidden=!navigator.mediaDevices?.getDisplayMedia;$('link').onclick=toggleLink;$('fresh').onclick=()=>location.reload();
-/* notice when a newer version has gone live */
-let build3=null;async function fresh3(){if(trial||xr||document.visibilityState!=='visible'||location.protocol!=='https:')return;
-  try{const h=(await fetch('./',{method:'HEAD',cache:'no-store'})).headers,v=h.get('etag')||h.get('last-modified');if(!v)return;if(build3===null)build3=v;else if(v!==build3)$('fresh').hidden=false}catch{}}
-/* a test version of this page can be opened like a song; sw.js then serves it at ./try, so XR and device sound work as usual */
-const trial=/\/try$/.test(location.pathname);if(trial){$('tape').hidden=false;$('tape').onclick=saveTape;$('fresh').hidden=false;$('fresh').textContent='Leave test version';$('fresh').title='Go back to the normal version';$('fresh').onclick=()=>location.replace('./')}
-function saveTape(){
-  if(tape.length<20)return say('Turn on Device sound and play some music for ten seconds, then press this again.');
-  const head=new TextEncoder().encode(JSON.stringify({made:'lantern-tape-1',packets:tape.length,rate:ac?.sampleRate,xr:ran3,heard:heard3,stream:flowAt>0,agent:navigator.userAgent})+'\n'),parts=[head];
-  for(const[t,u]of tape){const h=new DataView(new ArrayBuffer(6));h.setFloat32(0,t-tape[0][0],true);h.setUint16(4,u.length,true);parts.push(h.buffer,u)}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(parts,{type:'application/octet-stream'}));a.download='lantern-sound-sample.bin';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9e3);
-  say('Saved lantern-sound-sample.bin. It holds the last few seconds of sound.')}
-async function tryOut(f){
-  try{const text=await f.text();if(!/<title>Lantern Drift/.test(text))return say("That file isn't a version of Lantern Drift.");
-    if(!navigator.serviceWorker?.controller)return say('Reload the page once, then open the test version again.');
-    await (await caches.open('lantern-try')).put(new URL('./try',location.href),new Response(text,{headers:{'content-type':'text/html; charset=utf-8'}}));location.href='./try'}
-  catch{say("Couldn't open the test version. Reload the page and try again.")}}
-fresh3();setInterval(fresh3,20000);document.addEventListener('visibilitychange',fresh3);$('open').onclick=()=>$('file').click();$('file').onchange=e=>{add(e.target.files);e.target.value=''};
-$('jam').onclick=()=>{if(jamOn()){stop();tune=0;ui();return}if(playing)stop();el?.pause();cur=-1;tune=JAM;if(ac)hush();start().then(()=>{if(jamOn())say(xrMode?'Press XR, then pinch the air and draw a line. It loops, and becomes part of the figure. You can also drag to draw here.':'Drag to draw a line, and it loops. Click a line to work on it: scroll for its sound, Shift and scroll for its speed, drag its rings for notes. Drag a line to move it, flick it to throw it out. Click the middle for a new scale.')})};
+let idleT;
+$('mic').onclick=micOn;$('cast').onclick=castOn;const noShare=!navigator.mediaDevices?.getDisplayMedia||/Android/.test(navigator.userAgent);$('link').onclick=toggleLink;$('helper').href=ASK;
+/* where you are: the start, Classic or XR. The browser's own back button works too */
+let mode='home';
+function show(m){if(m===mode)return;if(xr)xr.end();stop();say('');$('helper').hidden=true;if(app.classList.contains('big'))full();mode=app.dataset.mode=m;$('cast').hidden=noShare||m==='xr'&&phone;size();wake();
+  if(m==='classic')say($('cast').hidden?'Turn on the mic to follow the room, or make your own music.':'Press Share sound to follow music from another tab or app.');
+  if(m==='xr'){say(phone?'Follow what this device is playing, or make your own music. Then press XR.':'Pick a sound, then press XR.');let known=false;try{known=!!localStorage.getItem('lantern-linked')}catch{}if(known&&phone)reach(true)}}
+const go=m=>{if(m===mode)return;history.pushState({mode:m},'');show(m)};
+addEventListener('popstate',e=>show(e.state?.mode||'home'));
+$('goClassic').onclick=()=>go('classic');$('goXR').onclick=()=>go('xr');$('back').onclick=()=>history.state?.mode?history.back():show('home');
+/* a newer version is one whose number is higher than ours. On the start page it is picked up by itself; anywhere else a button offers it. Each number is only ever tried once, so a slow server can't nag */
+const once=(k,v)=>{try{return v===undefined?sessionStorage.getItem(k):sessionStorage.setItem(k,v)}catch{return null}};
+async function newest(){try{const q=await fetch('build.txt',{cache:'no-store'});return q.ok?parseFloat(await q.text())||0:0}catch{return 0}}
+async function renew(v){once('lantern-tried',String(v));if(mode!=='home')once('lantern-mode',mode);try{await fetch('./',{cache:'reload'})}catch{}location.reload()}
+async function fresh3(){if(xr||document.visibilityState!=='visible'||location.protocol!=='https:')return;
+  const v=await newest();if(!(v>BUILD)||once('lantern-tried')===String(v))return;if(mode==='home'&&!$('box').open)renew(v);else{$('fresh').hidden=false;$('fresh').onclick=()=>renew(v)}}
+fresh3();setInterval(fresh3,300000);document.addEventListener('visibilitychange',fresh3);
+/* the menu */
+$('ver').textContent='Version '+BUILD;$('menu').onclick=()=>$('box').showModal();$('shut').onclick=()=>$('box').close();$('box').onclick=e=>{if(e.target===$('box'))$('box').close()};
+$('check').onclick=async()=>{$('check').disabled=true;const v=await newest();$('check').disabled=false;if(v>BUILD)renew(v);else $('ver').textContent=v?`Version ${BUILD} is the newest`:"Couldn't check. Are you online?"};
+$('jam').onclick=()=>{if(jamOn()){stop();say('');return}if(playing)stop();if(ac)hush();start().then(()=>{if(jamOn())say(mode==='xr'?'Press XR, then pinch the air and draw a line. It loops, and becomes part of the figure.':'Drag to draw a line, and it loops. Click a line to work on it, carry it, or flick it away. Click the middle for a new scale.')})};
 {const at=e=>{const q=cv.getBoundingClientRect();mouse.x=((e.clientX-q.left)/q.width*2-1)*q.width/q.height/FLAT;mouse.y=(1-(e.clientY-q.top)/q.height*2)/FLAT;mouse.on=true};
 cv.addEventListener('pointerdown',e=>{if(!jamOn()||e.button)return;at(e);mouse.down=true;cv.setPointerCapture(e.pointerId)});cv.addEventListener('pointermove',at);for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>mouse.down=false);
 let roll=0;cv.addEventListener('wheel',e=>{if(!jamOn()||!J.solo)return;e.preventDefault();roll+=(e.deltaY||e.deltaX)*(e.deltaMode?30:1);if(Math.abs(roll)>70){J.turn(Math.sign(roll),e.shiftKey);roll=0}},{passive:false});addEventListener('blur',()=>{mouse.down=false})}
-$('prev').onclick=()=>skip(-1);$('next').onclick=()=>skip(1);
-$('seek').onpointerdown=()=>held=true;addEventListener('pointerup',()=>held=false);
-$('seek').onchange=e=>{if(el?.duration)el.currentTime=e.target.value/1000*el.duration};
-$('vol').oninput=()=>{setVol();save()};
-const cyc=()=>{const v=S.cycle;$('every').textContent=$('cycle').ariaValueText=v?'Every '+Math.round(period())+' sec':'Off'};
-$('cycle').value=S.cycle;cyc();$('cycle').oninput=e=>{S.cycle=+e.target.value;changeAt=S.cycle?Math.min(changeAt>0?changeAt:1e9,period()):0;cyc();save()};
-$('shuf').onclick=shuffle;
+const loudness=()=>$('loudT').textContent=$('vol').value+'%';loudness();$('vol').oninput=()=>{setVol();loudness();save()};
+const cyc=()=>$('every').textContent=$('cycle').ariaValueText=S.every?`Every ${S.every} ${S.every===1?'second':'seconds'}`:'Never';
+$('cycle').value=S.every;cyc();$('cycle').oninput=e=>{S.every=+e.target.value;changeAt=S.every?Math.min(changeAt>0?changeAt:1e9,period()):0;cyc();save()};
 // full screen shows only the picture; a click brings the bar back, and it leaves again when unused
 const bare=on=>{clearTimeout(idleT);app.classList.toggle('idle',on);if(!on&&app.classList.contains('big'))idleT=setTimeout(()=>bare(true),4000)};
 const big=on=>{app.classList.toggle('big',on);bare(on);$('full').textContent=on?'Exit':'Full screen'};
 async function full(){if(app.classList.contains('big')){if(document.fullscreenElement)await document.exitFullscreen();big(false)}else{big(true);try{await app.requestFullscreen()}catch{}}}
 document.addEventListener('fullscreenchange',()=>big(!!document.fullscreenElement));
-$('xr').onclick=toggleXR;$('full').onclick=full;cv.ondblclick=full;
+$('xr').onclick=toggleXR;$('full').onclick=full;cv.ondblclick=()=>{if(mode==='classic'&&!jamOn())full()};
 addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||/SELECT|INPUT/.test(e.target.tagName))return;const k=e.key.toLowerCase();
-  if(k===' '){if(e.target.tagName==='BUTTON')return;e.preventDefault();$('play').click()}else if(k==='f')full();else if(k==='n')shuffle();else if(k==='x')toggleXR();else if(k==='escape'&&app.classList.contains('big'))full()});
+  if($('box').open)return;if(k==='f'&&mode==='classic')full();else if(k==='x'&&mode==='xr')toggleXR();else if(k==='escape'&&app.classList.contains('big'))full()});
 $('stage').onclick=()=>{if(app.classList.contains('big'))bare(!app.classList.contains('idle'))};
 for(const x of['pointermove','pointerdown','keydown','input'])$('bar').addEventListener(x,()=>{if(app.classList.contains('big')&&!app.classList.contains('idle'))bare(false)});
-addEventListener('dragover',e=>{e.preventDefault();app.classList.add('drop')});
-addEventListener('dragleave',e=>{if(!e.relatedTarget)app.classList.remove('drop')});
-addEventListener('drop',e=>{e.preventDefault();app.classList.remove('drop');add(e.dataTransfer.files)});
 /* ---------- XR scene: styles, endless variation, finger coils ---------- */
 const NAMES=['Slipknot','Linkwheel','Slipstream','Basketweave','Snarl','Wellspring'];
 const BASE={line:1,thick:1,glow:1,dash:0,smoke:1,len:1,curl:1,silk:1,sound:1,dot:1,dots:420,strands:42,fill:1,speed:1,size:.46};
@@ -1187,6 +1138,7 @@ const surprise=()=>{step3('form');step3('color');step3('style');phase=.001;done.
 if(gl){setup();const ro=new ResizeObserver(()=>{size();if(!raf&&!lost)draw(.016)});ro.observe(cv);
   cv.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true});cv.addEventListener('webglcontextrestored',()=>{lost=false;tex=[];fbo=[];setup();wake()});
   if(still)for(let i=0;i<150;i++)draw(1/30);else wake()}
-else say('This needs WebGL 2, which this browser has turned off. Music still plays.');
+else say('This needs WebGL 2, which this browser has turned off.');
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js');
+ui();history.replaceState(null,'');{const m=once('lantern-mode');if(m){try{sessionStorage.removeItem('lantern-mode')}catch{}go(m)}}
 }</script></body></html>

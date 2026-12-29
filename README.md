@@ -1,26 +1,23 @@
 # Lantern Drift
 
-A music visualizer that runs in the browser and installs as an app. Play one of three built-in tracks, open your own audio files, or turn on the mic and let it react to the room.
+A music visualizer that runs in the browser and installs as an app. It opens with two choices: **Classic**, for this screen, and **XR**, for glasses and headsets.
 
-Mic sound is analyzed live on the device. It is never recorded, played back or uploaded.
+Sound is analyzed live on the device. It is never recorded, played back or uploaded.
 
-## Music
+## Classic
 
-The built-in tracks are original and generated live in the browser, with no audio files:
+- **Share sound** follows another tab, a window or the whole screen. Leave the sound switched on in the browser's sharing window. It works in Chrome and Edge on a computer; phones don't allow it
+- **Mic** reacts to the room
+- **Make music** turns the picture into an instrument (below)
+- **Full screen**, or `F`, shows only the picture
 
-- **Lantern**: mid-tempo and hazy
-- **Tidewater**: slow and soft
-- **Livewire**: fast and driving, with a lead melody
+## Menu
 
-## Controls
-
-- **Prev** and **Next** step through the built-in tracks, then any files you opened
-- **Cycle** sets how often the look changes; far left is off
-- `Space` play or pause, `N` next look, `F` full screen, `X` XR
+At the top right, on every screen: how often the look changes (every 4 seconds unless you choose otherwise), the volume of the music you make, links, and a check for updates.
 
 ## XR
 
-On glasses or a headset with WebXR, open the page in its browser and press **XR**. XR has its own 3D scene: strands that knot, link and weave through each other and leave silky trails, wireframe versions of your hands, and the last second of sound running along the strands. See-through and passthrough devices show it in the room; closed headsets show it on black.
+On glasses or a headset with WebXR, open the page in its browser and choose **XR**. Turn on **Device sound** to follow whatever the device is playing, or **Make music**, then press **XR** at the bottom right (or `X`). XR has its own 3D scene: strands that knot, link and weave through each other and leave silky trails, wireframe versions of your hands, and the last second of sound running along the strands. See-through and passthrough devices show it in the room; closed headsets show it on black.
 
 - Your hands work at whatever distance the sculpture is, reaching out to match
 - Closed or cupped hand: catches strands and drags them along
@@ -31,7 +28,7 @@ On glasses or a headset with WebXR, open the page in its browser and press **XR*
 - Two hands: resize it, up to room size
 - Controller grip: play or pause
 
-Forms, colors and styles drift through endless blends, each on its own clock, steering away from anything recent. **Cycle** sets the pace.
+Forms, colors and styles drift through endless blends, each on its own clock, steering away from anything recent. **New look** in the menu sets the pace.
 
 ## Make music
 
@@ -63,8 +60,10 @@ On a flat screen, drag to draw or carry, click a line to work on it, scroll for 
 Web pages can't hear other apps, so `helper/` is a small Android app that can. It passes whatever the device is playing to Lantern Drift, on that device only. It saves nothing, and it answers only this site.
 
 1. Install `lantern-helper.apk` from the [Releases page](https://github.com/evajurman/lantern-drift/releases/tag/helper) (uninstall an older copy first).
-2. Start your music, open Lantern Helper and press **Start listening**. Android asks to share or record the screen, because that is how it hands over sound; the app never reads the picture. Some music apps keep their sound private, and the helper says so.
-3. In Lantern Drift, on the same device, press **Device sound**, then **XR**.
+2. Start your music. In Lantern Drift, choose **XR** and press **Device sound**. If the helper isn't running, it opens by itself.
+3. Say yes when Android asks to share or record the screen. That is how it hands over sound; the app never reads the picture. The helper then steps back, and Lantern Drift connects.
+
+Some music apps keep their sound private, and the helper says so.
 
 GitHub builds the app on every change to `helper/`.
 
@@ -72,7 +71,7 @@ GitHub builds the app on every change to `helper/`.
 
     python -m http.server 8000
 
-Then open http://localhost:8000. There is no build step.
+Then open http://localhost:8000. There is no build step. For a release, raise `BUILD` in `index.html` and the number in `build.txt` together: that is how open copies notice it.
 
 ## Hosting
 
