@@ -32,28 +32,29 @@ Forms, colors and styles drift through endless blends, each on its own clock, st
 
 ## Make music
 
-Press **Make music**, then **XR**. The figure starts empty and is built from what you draw.
+Press **Make music**, then **XR**. The space starts silent and empty. Nothing plays that you didn't add, and everything that plays can be seen.
 
 - Pinch the air and move: draws a line that loops. Higher is a higher note; slow is soft and sparse, fast is strong and quick
 - Carry a line and let go: it stays there. Higher or lower shifts all its notes
-- Pinch a line with both hands and pull apart or together: bigger and louder, or smaller and quieter
+- Pinch a line with both hands and pull apart or together: bigger or smaller
 - Flick a line to throw it away
 - Quick pinch on a line: work on it alone (below)
-- Quick pinch on the light in the middle: changes the scale. There are five, all with five notes: major pentatonic, minor pentatonic, Egyptian, hirajoshi and insen
-- Hold the light in the middle and move: up is harder, down is gentler, sideways goes from near and dry to dreamy and full of echoes
 - Pinch the air with both hands at once: move or resize everything
+
+**The light in the middle is the style.** Hold it and pull it toward a name: folk, orchestra, lo-fi, funk, rock, synthwave, house or 8-bit. Further out is harder and faster. A quick pinch shows the names. Each style's sounds are made the first time you visit it, and the old style plays on until they are ready.
+
+**The three lights below are drums, bass and chords.** A quick pinch steps through three patterns, then off. Hold one and move up or down for its volume. Each part shows as rings of dots around the middle, once around for a bar.
 
 Working on one line, with the rest quiet:
 
-- Hold it and twist your right wrist: its sound (as drawn, voice, strings, glass, crisp, bass)
-- Hold it and twist your left wrist: its speed (quarter, half, normal, double)
+- Pinch the light beside it and move up or down: its volume. While you do, everything plays at its real level
+- Hold the line and twist your right wrist: its sound. Each style has five, and any line can also play bass, chords or drums
+- Hold the line and twist your left wrist: its speed (quarter, half, normal, double)
 - Pinch a ring and move it up or down: one note
 - Pull a ring off the line and let go: removes that note
 - Quick pinch on the line, or on empty air: back to everything
 
-The low line that appears with your first one is the base, and the chords follow it. Throw it out for no base, or twist any line to bass to use your own: it slows down to four long notes that follow its shape.
-
-On a flat screen, drag to draw or carry, click a line to work on it, scroll for its sound and `Shift` + scroll for its speed. There is room for seven lines; an eighth replaces the oldest.
+On a flat screen, drag to draw or carry, click where you would quick pinch, and with a line selected scroll for its sound and `Shift` + scroll for its speed. There is room for seven lines; an eighth replaces the oldest.
 
 ## Lantern Helper: follow any music app on Android
 
