@@ -68,7 +68,7 @@ dialog footer{color:var(--dim)}
 <footer><span id="ver"></span><button id="check">Check for updates</button></footer></dialog>
 </div>
 <script>{
-const BUILD=20261229.1; // goes up with every release, together with build.txt
+const BUILD=20261229.2; // goes up with every release, together with build.txt
 const $=i=>document.getElementById(i),app=$('app'),cv=$('gl');
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const FLOWS=['Bloom','Whirlpool','Twin eddies','Ripple glass','Slow fall','Silk','Pinwheel','Undertow'];
@@ -338,7 +338,7 @@ function play(dt,hands,per){marks.length=0;dials.length=0;label=null;if(solo&&!L
       if(a.live){const x=a.c[0]+h.p[0]-a.p[0],y=a.c[1]+h.p[1]-a.p[1],q=Math.hypot(x,y)/PR,was=P.s;steer(q>.05?Math.atan2(-y,x):P.a,q);if(P.s!==was){a.since=now;sure.core=true;click3(92,.16);if(!xr)say(ST[P.s].n)}}
       if(!h.down){if(!a.live)bloom=2.4;acts.delete(key);lookup=0}}
     else if(a.kind==='vol'){if(!L.includes(a.l)||!vb){acts.delete(key);continue}a.l.z=clamp(a.z+(h.p[1]-a.p[1])/SL);a.l.hot=.6;sure.vol=true;if(!h.down)acts.delete(key)}
-    else if(a.kind==='part'){const k=PARTS[a.i],R=rings[k],dy=h.p[1]-a.p[1];if(now-a.t<140&&!a.live)a.p=h.p;else if(!a.live&&R.v&&Math.abs(dy)>.015*per){a.live=true;a.p=h.p}else if(a.live){R.z=clamp(a.z+dy/SL);sure.partvol=true}a.hold=now-a.t>320;
+    else if(a.kind==='part'){const k=PARTS[a.i],R=rings[k],dy=h.p[1]-a.p[1];if(now-a.t<140&&!a.live)a.p=h.p;else if(!a.live&&R.v&&Math.abs(dy)>(now-a.t>320?.015:.045)*per){a.live=true;a.p=h.p}else if(a.live){R.z=clamp(a.z+dy/SL);sure.partvol=true}a.hold=now-a.t>320;
       if(!h.down){acts.delete(key);if(!a.live&&now-a.t<750){R.v=(R.v+1)%4;sure.part=true;R.hit=1;if(k==='chords')quiet3();lay();click3(R.v?84+R.v*3:76,.25);if(!xr)say(R.v?`${PN[a.i]} ${R.v} of 3. Click again for the next one, or hold and drag up or down for volume.`:`${PN[a.i]} off.`)}}}
     else if(a.kind==='carry'){if(!h.down)for(const[k,b]of[...acts])if(b.kind==='carry')acts.delete(k)}
     else{const l=a.l;if(!L.includes(l)){acts.delete(key);continue}if(a.pulled)continue;l.hot=1;if(now-a.t<140){a.p=h.p;a.tw=h.twist||0}else if(l===solo&&knob(a,h))a.turned=true;
