@@ -1,6 +1,6 @@
 // Network first, so a push to GitHub shows up on the next open; the cache covers offline use.
 const CACHE = 'lantern-drift-v1';
-const FILES = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const FILES = ['./', 'music/', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 const FONTS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
 self.addEventListener('install', e => {

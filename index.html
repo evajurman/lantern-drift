@@ -32,7 +32,7 @@ input[type=range]{accent-color:var(--hot);height:44px;margin:0;width:100%}
 #app.jam #msg{bottom:auto;top:14px;left:110px;right:110px}
 #home{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:28px;padding:72px 20px 40px;background:#0b070999;overflow:auto}
 h1{margin:0;font-size:clamp(36px,7vw,64px);line-height:1.05;font-weight:700;letter-spacing:-.02em;text-align:center}
-#pick{display:grid;grid-template-columns:repeat(2,minmax(0,260px));gap:16px;width:100%;justify-content:center}
+#pick{display:grid;grid-template-columns:repeat(3,minmax(0,230px));gap:16px;width:100%;justify-content:center}
 #pick button{min-height:150px;padding:20px;border-radius:16px;background:#21161be6;text-align:left;display:flex;flex-direction:column;justify-content:flex-end;gap:4px}
 #pick b{font-size:26px;line-height:1.1}#pick span{color:var(--dim);line-height:1.3}#pick button:hover:enabled{border-color:var(--hot)}
 [data-mode=home] #bar,[data-mode=home] #msg,[data-mode=home] #back,:not([data-mode=home])>#stage>#home{display:none}
@@ -51,10 +51,10 @@ dialog label{display:grid;grid-template-columns:1fr auto;gap:0 12px;margin-top:2
 dialog ul{list-style:none;margin:20px 0;padding:0;border-top:1px solid var(--line)}dialog li{border-bottom:1px solid var(--line)}
 dialog a{display:block;padding:12px 0;color:var(--ink);text-decoration:none;font-weight:700}dialog a span{display:block;font-weight:500;color:var(--dim)}dialog a:hover{color:var(--hot)}
 dialog footer{color:var(--dim)}
-@media(max-width:480px){#pick{gap:12px}#pick button{min-height:140px;padding:14px}#pick b{font-size:22px}#bar button{flex:1 1 auto}#bar i{display:none}}
+@media(max-width:640px){#pick{gap:12px;grid-template-columns:minmax(0,340px)}#pick button{min-height:104px;padding:16px}#pick b{font-size:22px}#bar button{flex:1 1 auto}#bar i{display:none}}
 </style>
 <div id="stage"><canvas id="gl" aria-label="Glowing shapes that move with the music"></canvas><canvas id="ink" aria-hidden="true"></canvas>
-<div id="home"><h1>Lantern Drift</h1><div id="pick"><button id="goClassic"><b>Classic</b><span>On this screen</span></button><button id="goXR" disabled><b>XR</b><span id="xrWhy">Looking for glasses</span></button></div></div>
+<div id="home"><h1>Lantern Drift</h1><div id="pick"><button id="goMusic"><b>Make music</b><span>Draw lines that loop</span></button><button id="goClassic"><b>Classic</b><span>The music visualizer</span></button><button id="goXR" disabled><b>XR</b><span id="xrWhy">Looking for glasses</span></button></div></div>
 <div id="top"><button id="back">Back</button><button id="fresh" hidden title="Reload to get the newest version">Update ready</button><button id="menu" aria-haspopup="dialog">Menu</button></div>
 <p id="msg" role="status"></p></div>
 <div id="bar">
@@ -68,7 +68,7 @@ dialog footer{color:var(--dim)}
 <footer><span id="ver"></span><button id="check">Check for updates</button></footer></dialog>
 </div>
 <script>{
-const BUILD=20261229.3; // goes up with every release, together with build.txt
+const BUILD=20261229.4; // goes up with every release, together with build.txt
 const $=i=>document.getElementById(i),app=$('app'),cv=$('gl');
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const FLOWS=['Bloom','Whirlpool','Twin eddies','Ripple glass','Slow fall','Silk','Pinwheel','Undertow'];
@@ -345,6 +345,7 @@ function knob(a,h){const l=a.l,w=h.hand==='left'?.47:.38,left=h.hand==='left';le
   dials.push({p:h.p,n:left?4:TUNES,i:left?(l.rate||0)+2:l.tune,t:left?SPEED[(l.rate||0)+2]:nameOf(l),lean:clamp(v/.7,-1,1)});return hit}
 const marks=[];let label=null;
 /* hands: [{key, hand: left or right, twist: how far the wrist has turned, clockwise as its owner sees it, p: where the pinch is, tip: the fingertip, v: speed vector, down, w: the same place in the room}] */
+const onVol=(p,per)=>{const d=far(p,beadOf()),n=noteNear(p,.02*per);return d<.035*per&&!(n&&n.d<d)};
 const seen=new Map(),continueAt=(s,h)=>{s.was=h.down},partNear=(p,per)=>{let b=0,e=.028*per;PARTS.forEach((k,i)=>{const d=far(p,partAt(i));if(d<e){e=d;b=i+1}});return b},lowNear=(p,per)=>{let b=0,e=.03*per;if(lowOn())chords4().forEach((c,i)=>{const d=far(p,lowAt(i,c[0]));if(d<e){e=d;b=i+1}});return b};
 function play(dt,hands,per){marks.length=0;dials.length=0;label=null;if(solo&&!L.includes(solo))solo=null;if(vb&&vb.l!==solo)vb=null;let nearCore=false;const now=performance.now();
   for(const h of hands){let s=seen.get(h.key);if(!s)seen.set(h.key,s={p:h.p,trail:[],was:false});const q=1-Math.exp(-dt*24);s.p=s.p.map((v,i)=>v+(h.p[i]-v)*q);s.trail.push([now,...h.p]);while(s.trail.length>2&&now-s.trail[0][0]>200)s.trail.shift();h.s=s;s.at=now;
@@ -352,7 +353,7 @@ function play(dt,hands,per){marks.length=0;dials.length=0;label=null;if(solo&&!L
   // what each pinch does is settled the moment it starts: the middle, then a line, then empty air
   for(const h of hands){const s=h.s,a=acts.get(h.key);
     if(h.down&&!s.was&&!a){const other=[...acts].find(([k])=>k!==h.key),o=other?.[1];s.p=h.p;const lit=s.lit&&now-s.lit.t<280&&(s.lit.vol?vb?far(h.p,beadOf()):9e9:s.lit.part?far(h.p,partAt(s.lit.part-1)):s.lit.dot?far(h.p,dotAt(s.lit.dot.i,s.lit.dot.q)):s.lit.ring?0:s.lit.low?far(h.p,lowAt(s.lit.low-1,chords4()[s.lit.low-1][0])):s.lit.core?far(h.p,lightAt()):s.lit.n?far(s.lit.p,h.p):nearest(s.lit.l,h.p).d)<(s.lit.n?.045:.075)*per?s.lit:null; // whatever was glowing as the fingers closed is what they get
-      const vol=vb&&(lit?lit.vol:far(h.p,beadOf())<.035*per),part=lit?lit.part:partNear(h.p,per),low=lit?lit.low:lowNear(h.p,per),dot=lit?lit.dot:dotNear(h.p);
+      const vol=vb&&(lit?lit.vol:onVol(h.p,per)),part=lit?lit.part:partNear(h.p,per),low=lit?lit.low:lowNear(h.p,per),dot=lit?lit.dot:dotNear(h.p);
       if(vol){acts.set(h.key,{kind:'vol',l:vb.l,p:h.p,z:vb.l.z});continueAt(s,h);continue}
       if(part){acts.set(h.key,{kind:'part',i:part-1,p:h.p,z:rings[PARTS[part-1]].z,t:now});continueAt(s,h);continue}
       if(low&&lowOn()){acts.set(h.key,{kind:'low',i:low-1,p:h.p,n:lowIdx(chords4()[low-1][0]),t:now});lowHit[low-1]=1;continueAt(s,h);continue}
@@ -393,7 +394,7 @@ function play(dt,hands,per){marks.length=0;dials.length=0;label=null;if(solo&&!L
         else if(a.moved>.045&&v>.8)toss(l,s.vel);
         else if(a.moved<.022){l.shift=0;if(now-a.t<400)spot(l,h.p)}
         else place(l)}}} // carried somewhere and let go: it stays there
-  for(const h of hands)if(!acts.has(h.key)&&!h.down&&![...acts.values()].some(a=>a.kind==='line')){if(Math.abs(h.p[2])<.5){const d=Math.hypot(h.p[0],h.p[1]);if(d>.36&&d<1.02)nearAt=now}const pi=partNear(h.p,per)-1,lo=lowNear(h.p,per);if(vb&&far(h.p,beadOf())<.035*per){vb.hot=1;h.s.lit={vol:true,t:now}}else if(pi>=0){rings[PARTS[pi]].hot=1;h.s.lit={part:pi+1,t:now}}else if(lo){lowHit[lo-1]=Math.max(lowHit[lo-1],.6);h.s.lit={low:lo,t:now}}else if(part1){const d=dotNear(h.p);if(d){h.s.lit={dot:d,t:now};marks.push({p:dotAt(d.i,d.q),r:.012,g:1.5})}}else if(far(h.p,lightAt())<.04*per){nearCore=true;h.s.lit={core:true,t:now}}else{const b=noteNear(h.p,.02*per);if(b){b.l.hot=1;h.s.lit={l:b.l,n:b.n,p:b.p,d:b.d,t:now};marks.push({p:b.p,r:.015,g:1.6});continue}const c=closest(h.p,.028*per);if(c){c.l.hot=1;h.s.lit={l:c.l,t:now};marks.push({p:c.at,r:.009,g:1})}else{const k=ringNear(h.p);if(k){rings[k].hot=1;h.s.lit={ring:k,t:now}}}}}
+  for(const h of hands)if(!acts.has(h.key)&&!h.down&&![...acts.values()].some(a=>a.kind==='line')){if(Math.abs(h.p[2])<.5){const d=Math.hypot(h.p[0],h.p[1]);if(d>.36&&d<1.02)nearAt=now}const pi=partNear(h.p,per)-1,lo=lowNear(h.p,per);if(vb&&onVol(h.p,per)){vb.hot=1;h.s.lit={vol:true,t:now}}else if(pi>=0){rings[PARTS[pi]].hot=1;h.s.lit={part:pi+1,t:now}}else if(lo){lowHit[lo-1]=Math.max(lowHit[lo-1],.6);h.s.lit={low:lo,t:now}}else if(part1){const d=dotNear(h.p);if(d){h.s.lit={dot:d,t:now};marks.push({p:dotAt(d.i,d.q),r:.012,g:1.5})}}else if(far(h.p,lightAt())<.04*per){nearCore=true;h.s.lit={core:true,t:now}}else{const b=noteNear(h.p,.02*per);if(b){b.l.hot=1;h.s.lit={l:b.l,n:b.n,p:b.p,d:b.d,t:now};marks.push({p:b.p,r:.015,g:1.6});continue}const c=closest(h.p,.028*per);if(c){c.l.hot=1;h.s.lit={l:c.l,t:now};marks.push({p:c.at,r:.009,g:1})}else{const k=ringNear(h.p);if(k){rings[k].hot=1;h.s.lit={ring:k,t:now}}}}}
   for(const l of L)if(shows(l)){const p=pos(),on=mod(p-l.st,l.dur);for(const n of l.notes){const q=beadAt(l,n).p.map((v,i)=>v+l.off[i]),e=mod(on-n.r,l.dur);marks.push({p:q,r:.0065+.006*Math.exp(-e*.6),g:.75+1.2*Math.exp(-e*.6),n:10})}}
   for(const[k,s]of seen)if(s.at!==now&&now-s.at>2000)seen.delete(k);
   hotCore+=((nearCore?1:0)-hotCore)*Math.min(1,dt*10)}
@@ -1196,7 +1197,7 @@ function show(m){if(m===mode)return;if(xr)xr.end();stop();say('');$('helper').hi
   if(m==='xr'){say(phone?'Follow what this device is playing, or make your own music. Then press XR.':'Pick a sound, then press XR.');let known=false;try{known=!!localStorage.getItem('lantern-linked')}catch{}if(known&&phone)reach(true)}}
 const go=m=>{if(m===mode)return;history.pushState({mode:m},'');show(m)};
 addEventListener('popstate',e=>show(e.state?.mode||'home'));
-$('goClassic').onclick=()=>go('classic');$('goXR').onclick=()=>go('xr');$('back').onclick=()=>history.state?.mode?history.back():show('home');
+$('goMusic').onclick=()=>location.href='music/';$('goClassic').onclick=()=>go('classic');$('goXR').onclick=()=>go('xr');$('back').onclick=()=>history.state?.mode?history.back():show('home');
 /* a newer version is one whose number is higher than ours. On the start page it is picked up by itself; anywhere else a button offers it. Each number is only ever tried once, so a slow server can't nag */
 const once=(k,v)=>{try{return v===undefined?sessionStorage.getItem(k):sessionStorage.setItem(k,v)}catch{return null}};
 async function newest(){try{const q=await fetch('build.txt',{cache:'no-store'});return q.ok?parseFloat(await q.text())||0:0}catch{return 0}}
@@ -1207,7 +1208,8 @@ fresh3();setInterval(fresh3,300000);document.addEventListener('visibilitychange'
 /* the menu */
 $('ver').textContent='Version '+BUILD;$('menu').onclick=()=>$('box').showModal();$('shut').onclick=()=>$('box').close();$('box').onclick=e=>{if(e.target===$('box'))$('box').close()};
 $('check').onclick=async()=>{$('check').disabled=true;const v=await newest();$('check').disabled=false;if(v>BUILD)renew(v);else $('ver').textContent=v?`Version ${BUILD} is the newest`:"Couldn't check. Are you online?"};
-$('jam').onclick=()=>{if(jamOn()){stop();say('');return}if(playing)stop();if(ac)hush();start().then(()=>{if(jamOn())say(mode==='xr'?'Press XR, then pinch the air and draw a line. It loops, and becomes part of the figure.':'Drag to draw a line, and it loops. Click a line to work on it, carry it, or flick it away. Click a light at the lower left to add drums, bass or chords. Drag the middle light toward a style, or click it for the next scale.')})};
+$('jam').onclick=()=>{if(mode==='classic'){location.href='music/';return} // on a screen, music has a page of its own
+  if(jamOn()){stop();say('');return}if(playing)stop();if(ac)hush();start().then(()=>{if(jamOn())say('Press XR, then pinch the air and draw a line. It loops, and becomes part of the figure.')})};
 {const at=e=>{const q=cv.getBoundingClientRect();mouse.x=((e.clientX-q.left)/q.width*2-1)*q.width/q.height/FLAT;mouse.y=(1-(e.clientY-q.top)/q.height*2)/FLAT;mouse.on=true};
 cv.addEventListener('pointerdown',e=>{if(!jamOn()||e.button)return;at(e);mouse.down=true;cv.setPointerCapture(e.pointerId)});cv.addEventListener('pointermove',at);for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>mouse.down=false);
 let roll=0;cv.addEventListener('wheel',e=>{if(!jamOn()||!J.solo)return;e.preventDefault();roll+=(e.deltaY||e.deltaX)*(e.deltaMode?30:1);if(Math.abs(roll)>70){J.turn(Math.sign(roll),e.shiftKey);roll=0}},{passive:false});addEventListener('blur',()=>{mouse.down=false})}

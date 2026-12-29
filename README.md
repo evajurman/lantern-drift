@@ -1,6 +1,8 @@
 # Lantern Drift
 
-A music visualizer that runs in the browser and installs as an app. It opens with two choices: **Classic**, for this screen, and **XR**, for glasses and headsets.
+A music visualizer that runs in the browser and installs as an app. It opens with three choices: **Make music**, where the lines you draw loop into songs, **Classic**, the visualizer for this screen, and **XR**, both of them for glasses and headsets.
+
+The music maker has its own address to share: https://evajurman.github.io/lantern-drift/music/
 
 Sound is analyzed live on the device. It is never recorded, played back or uploaded.
 
@@ -8,7 +10,6 @@ Sound is analyzed live on the device. It is never recorded, played back or uploa
 
 - **Share sound** follows another tab, a window or the whole screen. Leave the sound switched on in the browser's sharing window. It works in Chrome and Edge on a computer; phones don't allow it
 - **Mic** reacts to the room
-- **Make music** turns the picture into an instrument (below)
 - **Full screen**, or `F`, shows only the picture
 
 ## Menu
@@ -30,9 +31,23 @@ On glasses or a headset with WebXR, open the page in its browser and choose **XR
 
 Forms, colors and styles drift through endless blends, each on its own clock, steering away from anything recent. **New look** in the menu sets the pace.
 
-## Make music
+## Make music on a screen
 
-Press **Make music**, then **XR**. The space starts silent and empty, and everything that plays can be seen.
+Choose **Make music** and press **Start**. It works with a mouse, a trackpad or a finger.
+
+- Drag on empty space: draws a line that loops. Higher is a higher note
+- Click a line: work on it alone. Drag the light beside it for volume, and choose its sound, or give it the bass, chords or drums
+- Drag a line to carry it, or flick it off the page to throw it away
+- **Drums**, **Bass** and **Chords** add rings of dots, with three patterns each. Click a dot to change it. The rings turn while they play and lie flat when the mouse comes near
+- Drag a note on the low line: changes the bass and its chord together
+- Drag the middle light toward a style. Further out is harder and faster. Click it for the next scale
+- **Answers**: lines take turns to grow a second strand that plays a harmony, an echo or the notes in between. Turn it off to hear only what you drew
+
+What you make is kept in your browser on this device.
+
+## Make music in XR
+
+Choose **XR** and press **Make music**, then **XR**. The space starts silent and empty, and everything that plays can be seen.
 
 - Pinch the air and move: draws a line that loops. Higher is a higher note; slow is soft and sparse, fast is strong and quick
 - Carry a line and let go: it stays there. Higher or lower shifts all its notes
@@ -62,7 +77,7 @@ Working on one line, with the rest quiet:
 - Pull a ring off the line and let go: removes that note
 - Quick pinch on the line, or on empty air: back to everything
 
-On a flat screen, drag to draw or carry, click where you would quick pinch, and with a line selected scroll for its sound and `Shift` + scroll for its speed. There is room for seven lines; an eighth replaces the oldest.
+There is room for seven lines; an eighth replaces the oldest.
 
 ## Lantern Helper: follow any music app on Android
 
