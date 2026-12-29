@@ -68,7 +68,7 @@ dialog footer{color:var(--dim)}
 <footer><span id="ver"></span><button id="check">Check for updates</button></footer></dialog>
 </div>
 <script>{
-const BUILD=20261229.5; // goes up with every release, together with build.txt
+const BUILD=20261229.6; // goes up with every release, together with build.txt
 const $=i=>document.getElementById(i),app=$('app'),cv=$('gl');
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const FLOWS=['Bloom','Whirlpool','Twin eddies','Ripple glass','Slow fall','Silk','Pinwheel','Undertow'];
@@ -257,7 +257,7 @@ const rise=(d,k)=>{if(S5().set.length===5)return d+k;if(k%5===0)return d+6*k/5;c
 for(const c of SCALES){c.lows=[];for(let m=33;m<49;m++)if(c.low.includes(m%12))c.lows.push(m)}
 let sc=null,roots=null,scShow=0; // null: the style's own scale, and its own four bass notes
 const own5=()=>ST[heard].scale[1]===2?0:1,S5=()=>SCALES[sc??own5()],lowIdx=m=>{const w=S5().lows;let b=0;w.forEach((v,i)=>{if(Math.abs(v-m)<Math.abs(w[b]-m))b=i});return b};
-const carried=m=>{const st=ST[heard].prog.find(c=>c[0]===m);if(sc===null&&st)return st;const c=S5(),q=c.lows[lowIdx(m)];return[q,c.chords[q%12]]},chords4=()=>(roots||ST[heard].prog.map(c=>c[0])).map(carried);
+const carried=m=>{const st=ST[heard].prog.find(c=>c[0]===m);if((sc??own5())===own5()&&st)return st;const c=S5(),q=c.lows[lowIdx(m)];return[q,c.chords[q%12]]},chords4=()=>(roots||ST[heard].prog.map(c=>c[0])).map(carried);
 const chordName=([root,c])=>{const has=k=>c.some(m=>mod(m-root,12)===k);return['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'][mod(root,12)]+(has(3)&&!has(4)?'m':has(4)?(c.length===3&&has(10)?'7':''):'sus')};
 // a line that plays bass takes over: the chords follow whichever of its notes sounded last
 const leader=()=>L.find(l=>l.tune===5&&l.notes.length),bassOf=d=>{let m=note(d)-24;while(m<33)m+=12;while(m>57)m-=12;return m};

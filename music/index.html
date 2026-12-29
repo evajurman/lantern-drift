@@ -168,7 +168,7 @@ const rise=(d,k)=>{if(S5().set.length===5)return d+k;if(k%5===0)return d+6*k/5;c
 for(const c of SCALES){c.lows=[];for(let m=33;m<49;m++)if(c.low.includes(m%12))c.lows.push(m)}
 let sc=null,roots=null,answers=true,scShow=0; // null: the style's own scale and its own four bass notes
 const own5=()=>at('chords').scale[1]===2?0:1,S5=()=>SCALES[sc??own5()],lowIdx=m=>{const w=S5().lows;let b=0;w.forEach((v,i)=>{if(Math.abs(v-m)<Math.abs(w[b]-m))b=i});return b};
-const carried=m=>{const st=at('chords').prog.find(c=>c[0]===m);if(sc===null&&st)return st;const c=S5(),q=c.lows[lowIdx(m)];return[q,c.chords[q%12]]};
+const carried=m=>{const st=at('chords').prog.find(c=>c[0]===m);if((sc??own5())===own5()&&st)return st;const c=S5(),q=c.lows[lowIdx(m)];return[q,c.chords[q%12]]};
 const chords4=()=>(roots||at('chords').prog.map(c=>c[0])).map(carried);
 const nameOf=([root,c])=>{const pc=mod(root,12),has=k=>c.some(m=>mod(m-root,12)===k);return['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'][pc]+(has(3)&&!has(4)?'m':has(4)?(c.length===3&&has(10)?'7':''):'sus')};
 // a line that plays bass takes over: the chords and the bass ring follow whichever of its notes sounded last
