@@ -271,7 +271,7 @@ Each part is one bar of sixteen steps. While you watch, the band takes three sha
 - **Braid:** strands weave through a ring
 - **Wreath:** strands coil around a ring
 
-When the mouse comes near, every shape opens into rows, with time running left to right. A bright bar shows the current step.
+When the mouse or a hand comes near, every shape opens into rows, with time running left to right. A bright bar shows the current step.
 
 The low line runs left to right through the four chords, and a light crosses it once every four bars.
 

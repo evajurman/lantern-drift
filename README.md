@@ -64,24 +64,30 @@ What you make is kept in your browser on this device, so clearing the site's dat
 
 Choose **XR** and press **Make music**, then **XR**. The space starts silent and empty, and everything that plays can be seen.
 
-- Pinch the air and move: draws a line that loops. Higher is a higher note; slow is soft and sparse, fast is strong and quick
+- Pinch the air and move: draws a line that loops. Higher is a higher note; slow is soft and sparse, fast is strong and quick. After the first one, drums, bass and chords join by themselves, written to fit it
 - Carry a line and let go: it stays there. Higher or lower shifts all its notes
 - Pinch a line with both hands and pull apart or together: bigger or smaller
 - Flick a line to throw it away
+- Let go of a line on top of another: they have a child
 - Quick pinch on a line: work on it alone (below)
 - Pinch the air with both hands at once: move or resize everything
 
 **The light in the middle is the style.** Hold it and pull it toward a name: folk, orchestra, lo-fi, funk, rock, synthwave, house or 8-bit. Further out is harder and faster. A quick pinch is the next scale: major pentatonic, minor pentatonic, Egyptian, Hirajoshi, Insen or hexatonic blues. Each style's sounds are made the first time you visit it, and the old style plays on until they are ready.
 
-**The three lights at the lower left are drums, bass and chords.** A quick pinch steps through three patterns, then your own if you have made one, then off. Hold one and move up or down for its volume. Each part is a ring of dots around the middle (drums have three), once around for a bar. The rings turn in space, and lie flat when a hand comes near.
+**The stars at each side are the controls.** Quick pinch one for its next setting. Hold it and move up or down for more or less, shown by the ring around it. The names appear when a hand comes near.
 
-- Quick pinch a ring: opens that part, flat and wide, with the rest dimmed
+- Left: **Drums**, **Bass** and **Chords** step through three patterns, then your own if you have made one, then off. Hold **Clear all** to start over
+- Right: **Reverb**, **Speed**, **Drift**, **Volume** and **Pause**. The controller grip pauses too
+
+**The band floats in the middle**, turning from one shape into the next. Bring a hand near and it opens into rows.
+
+- Quick pinch a row: opens that part wide, with the rest dimmed
 - Quick pinch a dot: changes it. Drums switch on and off; bass steps up through four notes, then off; chords go long, short, second chord, off
 - Quick pinch empty air: closes it again
 
 **The low line is the bass.** It has four notes, one for each time around, and each brings its chord along. Pinch a note and move it up or down to change both. If you give one of your own lines the bass sound, the chords follow that line instead.
 
-**Lines answer themselves.** Every so often a line gets a second, paler strand for four bars, which plays a harmony, an echo or the notes in between.
+**Left alone, the song goes somewhere.** Lines answer themselves, meet and have children, chords turn, parts rest and return, and your first tune finds its way home. Touch anything and it waits for you. The **Drift** star turns this down to answers only, or off. Pinch a fading line to keep it.
 
 Working on one line, with the rest quiet:
 
