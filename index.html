@@ -67,7 +67,7 @@ dialog footer{color:var(--dim)}
 <footer><span id="ver"></span><button id="check">Check for updates</button></footer></dialog>
 </div>
 <script>{
-const BUILD=20261230.8; // goes up with every release, together with build.txt
+const BUILD=20261230.9; // goes up with every release, together with build.txt
 const $=i=>document.getElementById(i),app=$('app'),cv=$('gl');
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const FLOWS=['Bloom','Whirlpool','Twin eddies','Ripple glass','Slow fall','Silk','Pinwheel','Undertow'];
@@ -368,9 +368,12 @@ function relisten(n){const K=kin();if(!seed?.lines||!K.length)return false;const
 const fire=l=>{const n=l.notes,per=n.length/(l.dur/4),jump=n.slice(1).reduce((a,o,i)=>a+Math.abs(o.d-n[i].d),0)/Math.max(1,n.length-1),v=n.reduce((a,o)=>a+o.v,0)/n.length;return clamp(clamp((per-.3)/1.6)*.6+clamp((jump-1)/5)*.25+clamp((v-.35)/.45)*.15)};
 // the first line sets the bar: its first note becomes the one, and it lasts whole bars
 function firstLine(l){const k=mod(-l.st,64);step+=k;l.st+=k;l.from+=k;handsAt=step;ev={t:'plain',from:step};turnN=0;for(const o of l.notes){o.s+=k;o.at+=k}for(const q of l.pts)q.t+=k;old=[];
-  l.dur=l.dur<=8?8:Math.min(64,Math.ceil(l.dur/16)*16);spread(l);seed=null;seed=listen([l]);roots=harmonize([l]);home=[...roots];trip={k:0,len:1+(Math.random()*2|0)};chap=0;SHAPE=compose();if(!lightMine)aim=.12+.85*(.14+.76*fire(l));const at0=Math.ceil((step+14)/16)*16;build={id:l.id,at:[at0+16,at0+48,at0+80],i:0};}
-function join(n){if(!build)return;if(!L.length){build=null;return}const k=PARTS[build.i],t=build.at[build.i];
-  if(n===t-16&&rings.drums.v&&build.i===2)beat16(1,FILL[0]);if(n<t)return;if(n%16===0&&!rings[k].v){rings[k].v=1;rings[k].z=.62;tuned[k]=true;rings[k].hit=1.5;lay();retone();tell3(k==='drums'?'Drums join':k==='bass'?'Bass joins':'Chords join');}
+  l.dur=l.dur<=8?8:Math.min(64,Math.ceil(l.dur/16)*16);spread(l);seed=null;seed=listen([l]);roots=harmonize([l]);home=[...roots];trip={k:0,len:1+(Math.random()*2|0)};chap=0;SHAPE=compose();if(!lightMine)aim=.12+.62*(.14+.76*fire(l));const at0=Math.ceil((step+14)/16)*16;build={id:l.id,at:[at0+16,at0+48,at0+128],i:0,two:null};}
+/* One line brings drums and the low line. A second brings everything: the chords are picked to fit both lines, and arrive together with it. With no second line, the chords come in by themselves after about eight bars */
+function second(n){const l=L.find(l=>l.theme&&l.id!==build.id&&l.dying==null);if(!l)return;const t=Math.ceil((n+2)/16)*16;build.two=l.id;for(let i=build.i,k=0;i<3;i++,k++)build.at[i]=i===2?Math.min(Math.max(t+16*k,t+16),Math.max(build.at[2],t+16)):Math.min(build.at[i],t+16*k);if(!rings.bass.v)both(n)}
+function both(n){const K=kin(),from=mod(n,64);if(!K.length)return;const pick=seed?.pick??true;seed=listen(K.map(l=>({...l,st:l.st-(n-from)})));seed.pick=pick;if(pick){roots=harmonize(seed.lines,{from:0});home=[...roots]}if(!lightMine)aim=.12+.85*(.14+.76*Math.max(...K.map(fire)));lay()}
+function join(n){if(!build)return;if(!L.length){build=null;return}if(!build.two&&n%4===0)second(n);const k=PARTS[build.i],t=build.at[build.i];
+  if(n===t-16&&rings.drums.v&&build.i===2)beat16(1,FILL[0]);if(n<t)return;if(k==='chords'&&!rings.chords.v){both(n);if(rings.drums.v)extra[2][0]=.95}if(n%16===0&&!rings[k].v){rings[k].v=1;rings[k].z=.62;tuned[k]=true;rings[k].hit=1.5;lay();retone();tell3(k==='drums'?'Drums join':k==='bass'?'Bass joins':'Chords join');}
   if(++build.i>2)build=null}
 function quiet3(){for(const a of held)a?.gain.setTargetAtTime(0,jamNow(),.05);held=[]}
 function group(t,n){const q=mod(n,16),st=ST[heard],e=P.e,lift=solo&&!mixing()?.3:1,near=k=>part1&&part1!==k?.55:1,led=ev.t==='drums'?leads():null,fb=led?led.includes('bass')?led.length>1?1.1:1.45:.6:1,fc=led?led.includes('chords')?led.length>1?1.05:1.5:.5:1,push=led?led.includes('drums')?led.length>1?1.05:1.3:.65:ev.t==='calm'?.55:life===2?mix(.85,1.2,arc):1,[root,ch]=chordAt(n),lit=i=>fx.push({t,i,q});

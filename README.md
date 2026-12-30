@@ -37,12 +37,13 @@ Forms, colors and styles drift through endless blends, each on its own clock, st
 
 Choose **Make music** and touch the light in the middle. It works with a mouse, a trackpad or a finger.
 
-- Drag on empty space: draws a line that loops. Higher is a higher note. After the first one, drums, bass and chords join by themselves, written to fit it
+- Drag on empty space: draws a line that loops. Higher is a higher note. After the first one, drums and bass join by themselves. A second line brings in the whole band, with chords that fit both
 - Click a line: work on it alone. Drag the light beside it for volume, and choose its sound, or give it the bass, chords or drums
 - Drag a line to carry it, flick it away to throw it out, or drop it on another line and they have a child
 - Drag a note on the low line: changes the bass and its chord together
 - Drag the middle light toward a style. Further out is harder and faster. Click it for the next scale
-- Move the mouse over the band: it opens into rows, where you can click a dot to change it
+- Move the mouse slowly over any thread and it winds around the pointer. Sweep through the band to spin it. This never changes the music
+- **Edit band** opens the band into rows, where you can click a dot to change it
 
 **The stars** are the controls. Tap one for its next setting, or drag up from it for more.
 
@@ -64,7 +65,7 @@ What you make is kept in your browser on this device, so clearing the site's dat
 
 Choose **XR** and press **Make music**. The space starts silent and empty, and everything that plays can be seen. When you leave, your song is kept until you close the page.
 
-- Pinch the air and move: draws a line that loops. Higher is a higher note; slow is soft and sparse, fast is strong and quick. After the first one, drums, bass and chords join by themselves, written to fit it
+- Pinch the air and move: draws a line that loops. Higher is a higher note; slow is soft and sparse, fast is strong and quick. After the first one, drums and bass join by themselves. A second line brings in the whole band, with chords that fit both
 - Carry a line and let go: it stays there. Higher or lower shifts all its notes
 - Pinch a line with both hands and pull apart or together: bigger or smaller
 - Flick a line to throw it away

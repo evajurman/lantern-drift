@@ -5,7 +5,7 @@ The music theory and math behind [Lantern Drift's music maker](https://evajurman
 - [Lines to notes](#lines-to-notes)
 - [Scales](#scales)
 - [Bass and chords](#bass-and-chords)
-- [A band from one line](#a-band-from-one-line)
+- [How the band joins](#how-the-band-joins)
 - [Loop lengths](#loop-lengths)
 - [Answers](#answers)
 - [Families](#families)
@@ -76,13 +76,17 @@ Each style has its own progression, which plays while you are in its home scale:
 | House | Minor | Dm9 · B♭maj7 · Gm7 · Am7 | i – VI – iv – v |
 | 8-bit | Major | D · Bm · G · A | I – vi – IV – V |
 
-## A band from one line
+## How the band joins
 
-Drums, bass and chords join two bars apart, each written around the first line. The line is boiled down to 16 numbers: how strongly it plays on each step of a bar.
+- **One line** brings the drums, then the bass two bars later, both written around it.
+- **A second line** brings the chords. The bass notes are chosen again to fit both lines, and arrive together with the chords after a one-bar drum fill. If the band hadn't started yet, drums, bass and chords come in one bar apart.
+- **With no second line,** the chords join by themselves, about eight bars after the first line starts looping.
 
-- **Drums** use whichever of the style's three patterns has its kick on the line's strongest steps. Up to two more kicks are added there.
+To write its parts, the band boils the lines down to 16 numbers: how strongly they play on each step of a bar.
+
+- **Drums** use whichever of the style's three patterns has its kick on the strongest steps. Up to two more kicks are added there.
 - **Bass** favors the pattern that lands with the kick.
-- **Chords** favor the pattern that plays where the line rests.
+- **Chords** favor the pattern that plays where the lines rest.
 
 **Choosing the four bass notes.** Every possible progression is scored, 4,096 of them in most scales, and the best one wins. For each bar, every melody note is compared with the chord:
 
@@ -97,7 +101,7 @@ Each note is weighted by its strength, the square root of its length, and its be
 
 The band listens again when all the lines it was written around are gone, or when you draw a new one. Parts and bass notes you changed yourself stay as they are.
 
-**Energy.** The first line also sets the song's energy:
+**Energy.** The lines also set the song's energy. It starts lower with one line, and rises when the chords arrive to match the livelier of the two:
 
 ```math
 0.6\,a + 0.25\,b + 0.15\,c
