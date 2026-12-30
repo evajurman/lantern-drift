@@ -184,7 +184,7 @@ When the song goes free, something can happen every four bars. Events come in ch
 | 1 | Up to five notes of its own tune |
 | 2 | A piece of another line |
 | 3 | The notes of bar 1 on the rhythm of bar 2, three scale steps higher |
-| 4 | The notes of bar 1 backward, moved up near the top of the range, then the root of the chord |
+| 4 | The notes of bar 1 backward, moved up near the top of the range, then the nearest root of the chord |
 
 **Band solo.** The drums, bass and chords that are switched on keep their patterns, and it builds:
 
