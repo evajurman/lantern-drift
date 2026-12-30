@@ -68,7 +68,7 @@ dialog footer{color:var(--dim)}
 <footer><span id="ver"></span><button id="check">Check for updates</button></footer></dialog>
 </div>
 <script>{
-const BUILD=20261230.3; // goes up with every release, together with build.txt
+const BUILD=20261230.4; // goes up with every release, together with build.txt
 const $=i=>document.getElementById(i),app=$('app'),cv=$('gl');
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const FLOWS=['Bloom','Whirlpool','Twin eddies','Ripple glass','Slow fall','Silk','Pinwheel','Undertow'];
@@ -94,7 +94,7 @@ const save=()=>{try{localStorage.setItem('lantern',JSON.stringify({...S,vol:+$('
 let ac,bus,out,anL,anR,song,playing=false,timer,step=0,nextT=0,echo,noise,mic=null,split,micIn,micUp;
 function initAudio(){
   if(ac)return;
-  ac=new(window.AudioContext||window.webkitAudioContext)();
+  ac=new(window.AudioContext||window.webkitAudioContext)({latencyHint:phone?'balanced':'interactive'}); // glasses get a slightly longer buffer, so a busy moment doesn't crackle
   bus=ac.createGain();out=ac.createGain();setVol();
   const sp=split=ac.createChannelSplitter(2);anL=ac.createAnalyser();anR=ac.createAnalyser();
   for(const a of[anL,anR]){a.fftSize=2048;a.smoothingTimeConstant=.72}
@@ -158,8 +158,8 @@ const I={
  pluck:f=>saws(f,1.3,{n:3,spread:.008,att:.002,cut:t=>250+f+6500*Math.exp(-t/.085),q:1.7,vib:0}).map((v,i)=>v*Math.exp(-i/SR/.35)),
  synpad:f=>saws(f,3.6,{n:6,spread:.012,att:.22,cut:t=>700+700*Math.min(1,t/1.5),q:1,vib:.002}),
  stab:f=>saws(f,.9,{n:5,spread:.01,att:.003,cut:t=>500+5200*Math.exp(-t/.13),q:1.2,vib:0}).map((v,i)=>v*Math.exp(-i/SR/.22)),
- chip:f=>saws(f,2.4,{n:1,att:.001,cut:t=>11000,vib:.004,rate:6,late:.5,wave:(p,d)=>sq(p,d,.25)}),
- chipsoft:f=>saws(f,2.4,{n:1,att:.001,cut:t=>9000,vib:.006,rate:6,late:.3,wave:(p,d)=>sq(p,d,.5)}),
+ chip:f=>saws(f,2.4,{n:1,att:.001,cut:t=>11000,vib:.004,rate:6,late:.5,wave:(p,d)=>sq(p,d,.25)}).map((v,i)=>v*(.4+.6*Math.exp(-i/SR/.08))),
+ chipsoft:f=>saws(f,2.4,{n:1,att:.001,cut:t=>9000,vib:.006,rate:6,late:.3,wave:(p,d)=>sq(p,d,.5)}).map((v,i)=>v*(.4+.6*Math.exp(-i/SR/.08))),
  tri:f=>{const y=new Float32Array(N(2.4));let p=0;for(let i=0;i<y.length;i++){p+=f/SR;if(p>1)p-=1;y[i]=Math.round((4*Math.abs(p-.5)-1)*7.5)/7.5}return y},
  bass:f=>amp(string(f,2.4,{ring:9,soft:.75,at:.2}),1.3,1900),
  upright:f=>{const y=string(f,1.8,{ring:3,soft:.93,at:.3});return y},
@@ -170,7 +170,7 @@ const drop=(sec,a,b,k,d,click=0)=>{const y=new Float32Array(N(sec));let p=0;for(
 const noise=(sec,fc,q,d,{hp=0,burst=0,mode='bp'}={})=>{const y=new Float32Array(N(sec)),F=filt();F.set(fc,q);let l=0;for(let i=0;i<y.length;i++){const t=i/SR;let e=Math.exp(-t/d);if(burst&&t<.03)e=.75*Math.exp(-(t%.01)/.004)+.1;const x=rnd();l+=(x-l)*.35;y[i]=(F.bp(x)+(hp?(x-l)*hp:0))*e}return y};
 const add=(a,b,k)=>{for(let i=0;i<a.length&&i<b.length;i++)a[i]+=b[i]*k;return a};
 const metal=(sec,d,top=1)=>{const y=new Float32Array(N(sec)),R=[263,400,421,474,587,845].map(v=>v*7.3);let l=0,l2=0;for(let i=0;i<y.length;i++){const t=i/SR;let v=rnd()*.8;for(const r of R)v+=(r*t%1<.5?1:-1)*.22;l+=(v-l)*.62;v-=l;l2+=(v-l2)*.6;y[i]=(v-l2*.6)*Math.exp(-t/d)*top}return y};
-const Dr={kick:()=>add(drop(.4,170,52,.022,.14,.5),noise(.1,3000,1,.008),.25),kicksoft:()=>drop(.4,120,50,.03,.13,.06),kickdeep:()=>drop(.5,210,46,.028,.2,.3).map(v=>Math.tanh(v*1.6)),kick8:()=>drop(.22,520,60,.03,.07).map(v=>Math.round(v*7)/7),stomp:()=>add(drop(.35,95,48,.03,.1,.05),noise(.2,240,1,.05),.6),timp:()=>add(drop(1.6,82,73.4,.05,.55),noise(.1,500,1,.02),.3),
+const Dr={kick:()=>add(drop(.4,170,52,.022,.14,.5),noise(.1,3000,1,.008),.25),kicksoft:()=>drop(.4,120,50,.03,.13,.06),kickdeep:()=>drop(.5,210,46,.028,.2,.3).map(v=>Math.tanh(v*1.6)),kick8:()=>drop(.22,520,60,.03,.07).map(v=>Math.round(v*7)/7),stomp:()=>add(add(drop(.35,95,48,.03,.1,.05),noise(.2,240,1,.05),.6),add(drop(.14,330,205,.015,.035),noise(.08,1300,.8,.014),.5),.55),timp:()=>add(add(drop(1.6,82,73.4,.05,.55),noise(.1,500,1,.02),.3),add(drop(1.1,150,147,.03,.3),drop(.7,222,220,.03,.16),.6),.45),
  snare:()=>add(noise(.35,1900,.6,.09,{hp:.8}),drop(.2,260,185,.02,.07),1.1),rim:()=>add(drop(.09,900,820,.01,.018),noise(.08,2600,2,.012),1),gated:()=>{const y=add(noise(.42,1700,.5,.4,{hp:.6}),drop(.3,240,170,.03,.12),1.2);for(let i=0;i<y.length;i++){const t=i/SR;y[i]*=t<.19?1:Math.max(0,1-(t-.19)/.03)}return y},clap:()=>noise(.35,1500,1.1,.09,{burst:1,hp:.12}),snare8:()=>{const y=new Float32Array(N(.18));let v=0;for(let i=0;i<y.length;i++){if(i%5===0)v=rnd();y[i]=v*Math.exp(-i/SR/.05)}return y},drum:()=>add(noise(.4,900,.7,.07,{hp:.3}),drop(.4,190,130,.04,.12),1.2),tamb:()=>metal(.25,.06),
  hat:()=>metal(.12,.028),open:()=>metal(.5,.16),softhat:()=>noise(.1,6500,.8,.022),shaker:()=>noise(.12,6000,.9,.03).map((v,i)=>v*Math.min(1,i/SR/.018)),hat8:()=>{const y=new Float32Array(N(.05));for(let i=0;i<y.length;i++)y[i]=(Math.random()<.5?1:-1)*Math.exp(-i/SR/.012);return y},crash:()=>metal(2.2,.6)};
 /* match them by ear, roughly: lows count for less, and what matters is the loudest third of a second */
@@ -185,7 +185,7 @@ const log={push(){}},cache={};let bus=null,feel=.5,U=.12,L=[],gone=[],pens=new M
 const MAJ=[0,2,4,7,9],MIN=[0,3,5,7,10];
 const ST=[
 {n:'Folk',c:[236,186,110],scale:MAJ,bpm:[72,126],swing:.1,room:.35,echo:0,lead:['guitar','banjo','flute','fiddle','piano'],
- drums:[['stomp','5.......5.......','8...4...8...4...',.9],['tamb','................','....6.......6...',.5],['shaker','2.3.2.3.2.3.2.3.','5364536453645364',.5]],bass:['upright','r.......5.......','r...5...r...5...'],
+ drums:[['stomp','5.......5.......','8...4...8...4...',.9],['tamb','................','....6.......6...',.8],['shaker','2.3.2.3.2.3.2.3.','5364536453645364',.8]],bass:['upright','r.......5.......','r...5...r...5...'],
  chords:['guitar','guitar','X.....x.x.x...x.','X.x.x.xxX.x.x.xx'],prog:[[38,[50,57,62,66]],[43,[55,59,62,67]],[47,[54,59,62,66]],[45,[52,57,61,64]]]},
 {n:'Orchestra',c:[150,170,255],scale:MIN,bpm:[60,116],swing:0,room:.75,echo:0,lead:['fiddle','flute','brass','harp','choir'],
  drums:[['timp','5...............','9.....6.8...6.76',1],['drum','................','....5.65....5.65',.6],['crash','................','6...............',.3]],bass:['strings','X...............','X...............'],
@@ -251,7 +251,7 @@ const near=m=>Math.round(m/3)*3,span=(n,a,b)=>{const o=[];for(let m=near(a);m<=b
 const stocks=ST.map(st=>{const o=[];for(const l of st.lead)o.push(...span(l,50,86));st.drums.forEach(d=>o.push(d[0]));o.push(...span(st.bass[0],33,57));for(const c of st.chords.slice(0,2))o.push(...span(c,c==='power'?35:48,c==='power'?45:75));if(st.chords[1]==='power')o.push(...span('mute',35,45));return[...new Set(o)]});
 // `to` is one of the buses. Anything still being made borrows its nearest neighbor
 function blow(n,m,t,v,len,to,pan=0,rel=.1){const T4=len?tight():0,skip=(SLOW[n]||0)*T4;rel=mix(CHIP[n]?Math.min(rel,.02):rel,.012,T4);let k=n,rate=1;if(m!==undefined){const q=near(m);k=null;for(let d=0;d<40&&!k;d+=3)for(const z of[q-d,q+d])if(cache[n+':'+z]){k=n+':'+z;rate=2**((m-z)/12);break}}
-  const b=k&&cache[k];if(bus&&to===bus.lead)v*=LI[n]??1;if(!b||v<.004||!bus)return;const s=ac.createBufferSource(),a=ac.createGain(),p=ac.createStereoPanner(),life=b.duration/rate,end=Math.min(life,len||life);s.buffer=b;s.playbackRate.value=rate;if(skip){a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(v,t+.005)}else a.gain.setValueAtTime(v,t);if(end<life-.05)a.gain.setTargetAtTime(0,t+end,rel);p.pan.value=pan;s.connect(a);a.connect(p);p.connect(to);s.start(t,skip);s.stop(t+Math.min(life,end+rel*7));log.push([t,m,v,n]);return a}
+  const b=k&&cache[k];if(bus&&to===bus.lead)v*=LI[n]??1;if(!b||v<.004||!bus)return;const s=ac.createBufferSource(),a=ac.createGain(),p=pan?ac.createStereoPanner():null,life=b.duration/rate,end=Math.min(life,len||life);s.buffer=b;s.playbackRate.value=rate;if(skip){a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(v,t+.005)}else a.gain.setValueAtTime(v,t);if(end<life-.05)a.gain.setTargetAtTime(0,t+end,rel);s.connect(a);if(p){p.pan.value=pan;a.connect(p);p.connect(to)}else a.connect(to);s.start(t,skip);s.stop(t+Math.min(life,end+rel*7));log.push([t,m,v,n]);return a}
 function click3(m,v,pan=0){if(!bus)return;const t=jamNow()+.002,o=ac.createOscillator(),a=ac.createGain(),p=ac.createStereoPanner();o.type='triangle';o.frequency.value=hz(m);a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(.34*v,t+.002);a.gain.exponentialRampToValueAtTime(.0005,t+.1);p.pan.value=pan;o.connect(a);a.connect(p);p.connect(bus.lead);o.start(t);o.stop(t+.12)}
 function open(){ // called every time the music starts: its own outputs, and an empty space
   hire();const lp=ac.createBiquadFilter(),hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=30;lp.frequency.value=17000;lp.connect(hp);const trim=mk(.36),cap=ac.createWaveShaper();cap.curve=Float32Array.from({length:2049},(_,i)=>{const x=(i/1024-1)*2,a=Math.abs(x);return Math.sign(x)*(a<.34?a:.34+.22*Math.tanh((a-.34)/.22))});hp.connect(trim);trim.connect(cap);cap.connect(mk(1,song));bus={tone:lp}; // peaks bend instead of clipping
@@ -621,9 +621,9 @@ function tags(dt,room,x,y,per){const s=hand3,out=[],o=room([0,0,0]),put=(t,p,h,a
   const parts=PARTS.some(k=>rings[k].v),k=part1?(!sure.dot?'dot':!sure.shut?'shut':0):!L.length?'draw':solo?(!sure.vol?'vol':!sure.turnR?'right':!sure.turnL?'left':!sure.edited?'ring':!sure.dropped?'drop':!sure.out?'out':0):!sure.solo?'solo':!sure.part?'part':!sure.core?'core':lowOn()&&!sure.low?'low':parts&&!sure.opened?'open':!sure.scale?'scale':parts&&!sure.partvol?'partvol':!sure.threw&&!sure.placed?'move':0,want=k?HINT[k]:null;if(want!==hint){hintA-=dt*2.5;if(hintA<=0){hint=want;hintA=0}}else hintA=Math.min(1,hintA+dt*1.2);
   if(hint!==null&&hintA>.02&&!label&&!dials.length)put(hint,up(o,.18),.0165,hintA*.85*(pens.size?.25:1)*(1-names));return out}
 const ALL=[...new Set([...ST.flatMap(c=>c.lead.map(n=>SAY[n])),...ROLE,...SPEED,...ST.map(c=>c.n),...Object.values(CNAME),'Play','Paused',...ROOMS,...PACE.slice(1),...LIFE,'hold to clear','off','resting','from your line','yours','pattern 1','pattern 2','pattern 3','Kick','Snare','Cymbals','Root','Third','Fifth','Octave','Drums join','Bass joins','Chords join','a breath','the chords turn','Drums shift','Bass shifts','Chords shift','home again','calm','Band solo','Drums solo','Bass solo','Chords solo','shape','rhythm','sound','fading: pinch to keep','its own tune','borrowed from another line','more of its tune','both together','its tune, backward',...['upside down','backward','half of each','stretched out','there and back','woven together','calmed down','a wild one'].map(t=>'a new line: '+t),...SCALES.map(c=>c.n),...Object.values(ANS),...ST.flatMap(c=>c.prog.map(chordName)),...SCALES.flatMap(c=>c.lows.map(m=>chordName([m,c.chords[m%12]]))),'bigger','smaller','pull','move the note','let go to remove','volume',...Object.values(HINT)])];
-return{open,tick,play,frame,wires,tags,corner,ALL,carrying:()=>[...acts.values()].some(a=>a.kind==='carry'),mood:()=>[hard(),0,.62],scene,phase,lowAt,dotAt,chordAt,chordName,get low(){return{on:lowOn(),a:lowA,chords:chords4(),names:chords4().map(chordName).join(' '),sc,roots}},get part1(){return part1},get calm(){return calm},get spin(){return spin},ROWY,rowX,CTL,CAT,lightAt,press,pause,clearAll,fire,harmonize,listen,compose,direct,breed,air,pace,tuned,get life(){return life},set life(v){life=v},get ev(){return ev},set ev(v){ev=v},get seed(){return seed},get home(){return home},get themes(){return themes},get build(){return build},get aim(){return aim},get wan(){return wan},get chap(){return chap},get old(){return old},get born(){return born},rest,resting,get hands(){return handsAt},setHands:v=>{handsAt=v},get paused(){return isPaused()},chords4,note,get U(){return U},setCalm:v=>{calm=v},get shapes(){return[shapeA,shapeB,shapeK]},partAt,beadOf,steer,rings,dots,blow,P,get names(){return names},get heard(){return heard},get vb(){return vb},get ready(){return[ready,asked.size]},get bus(){return bus},get bpm(){return 15/U},log,get L(){return L},get pens(){return pens},get acts(){return acts},get gone(){return gone},get solo(){return solo},dials,turn:(d,left)=>{if(!solo)return false;const l=solo;turn(l,left?'left':'right',d);return true},marks,beadAt,get feel(){return feel}}})();
+return{used:()=>{let k=-1;for(const l of L)k=Math.max(k,l.k);for(const l of gone)k=Math.max(k,l.k);for(const l of pens.values())k=Math.max(k,l.k);return k+1},open,tick,play,frame,wires,tags,corner,ALL,carrying:()=>[...acts.values()].some(a=>a.kind==='carry'),mood:()=>[hard(),0,.62],scene,phase,lowAt,dotAt,chordAt,chordName,get low(){return{on:lowOn(),a:lowA,chords:chords4(),names:chords4().map(chordName).join(' '),sc,roots}},get part1(){return part1},get calm(){return calm},get spin(){return spin},ROWY,rowX,CTL,CAT,lightAt,press,pause,clearAll,fire,harmonize,listen,compose,direct,breed,air,pace,tuned,get life(){return life},set life(v){life=v},get ev(){return ev},set ev(v){ev=v},get seed(){return seed},get home(){return home},get themes(){return themes},get build(){return build},get aim(){return aim},get wan(){return wan},get chap(){return chap},get old(){return old},get born(){return born},rest,resting,get hands(){return handsAt},setHands:v=>{handsAt=v},get paused(){return isPaused()},chords4,note,get U(){return U},setCalm:v=>{calm=v},get shapes(){return[shapeA,shapeB,shapeK]},partAt,beadOf,steer,rings,dots,blow,P,get names(){return names},get heard(){return heard},get vb(){return vb},get ready(){return[ready,asked.size]},get bus(){return bus},get bpm(){return 15/U},log,get L(){return L},get pens(){return pens},get acts(){return acts},get gone(){return gone},get solo(){return solo},dials,turn:(d,left)=>{if(!solo)return false;const l=solo;turn(l,left?'left':'right',d);return true},marks,beadAt,get feel(){return feel}}})();
 const MADE={get bpm(){return J.bpm},gain:1,echo:[.75,.3,3200],play:(t,step)=>J.tick(t,step)};
-function beat(until=ac.currentTime+(xr&&jamOn()?.07:document.hidden&&jamOn()?1.4:.15)){if(!song)return;const T=MADE,s16=60/T.bpm/4;while(nextT<until){T.play(nextT,step,s16);step++;nextT+=s16}}
+function beat(until=ac.currentTime+(xr&&jamOn()?.22:document.hidden&&jamOn()?1.4:.15)){if(!song)return;const T=MADE,s16=60/T.bpm/4;while(nextT<until){if(nextT<ac.currentTime-.01)nextT=ac.currentTime+.02;T.play(nextT,step,s16);step++;nextT+=s16}}
 /* Lantern Helper (the Android app in helper/) sees the shape of whatever the device is playing and passes it over on this device only. */
 const HELPER='ws://127.0.0.1:47831/',NF=1024,FR=new Float32Array(NF),FI=new Float32Array(NF),HANN=Float32Array.from({length:NF},(_,i)=>.42-.5*Math.cos(i/NF*6.2832)+.08*Math.cos(i/NF*12.566));
 let link3=null,linkAt=0,linkWant=false,linkTry;
@@ -761,7 +761,7 @@ function listen(t){
   let peak=0,b=0;
   if(playing&&(linkWant||anL)){ // snaps: only separate snapshots to go on
     if(snaps){if(performance.now()-linkAt>400){tl.fill(0);fd.fill(0)}tr.set(tl.subarray(110))}else{aL.getFloatTimeDomainData(tl);if(mic)tr.set(tl.subarray(110));else aR.getFloatTimeDomainData(tr)} // a mic is mono, so the second trace is the first, slightly later
-    if(!snaps)aL.getByteFrequencyData(fd);
+    if(!snaps&&(!xr||(half3^=1)))aL.getByteFrequencyData(fd);
     let z=0;while(z<900&&!(tl[z]<=0&&tl[z+1]>0))z++;if(z===900)z=0;if(snaps)z=align3(); // steady the trace
     for(let i=0;i<N;i++){L[i]=tl[z+i*2];R[i]=tr[z+i*2];peak=Math.max(peak,Math.abs(L[i]),Math.abs(R[i]))}
     for(let i=0;i<64;i++){const a=Math.floor(1.5*1.1**i),k=Math.min(1000,Math.max(a,i+1));SP[i]+=((fd[k]/255)**1.6-SP[i])*(snaps?quick3:.4)}
@@ -974,8 +974,8 @@ precision mediump float;out vec4 o;void main(){o=vec4(0.);}`;
 // wireframe hands and ripples, as lines with a glow
 const WIRE=`#version 300 es
 precision highp float;in vec4 a,b;uniform mat4 VM,P;uniform float wide,thin;out float e,g,hot,ph;out vec2 disc;
-void main(){vec3 p=(VM*vec4(a.xyz,1.)).xyz,q=(VM*vec4(b.xyz,1.)).xyz;vec3 n=normalize(cross(q-p,p)+1e-9);float d=length(p);
- int v6=gl_VertexID%6;disc=vec2(0.);e=v6==2||v6>3?-sign(a.w):sign(a.w);hot=abs(a.w)-1.;ph=dot(a.xyz,vec3(31.,43.,-27.));g=b.w;if(hot>10.5){int i=gl_VertexID%6;disc=vec2(i==1||i==2||i==4?1.:-1.,i==2||i>3?1.:-1.)*1.3;p=(p+q)*.5+vec3(disc,0.)*length(q-p)*.5*(wide>2.?2.2:1.);}else p+=n*sign(a.w)*max(.0011*thin,d*.0011)*wide;p*=.988;gl_Position=P*vec4(p,1.);}`;
+void main(){int i=gl_VertexID;bool f=i==2||i>3;float s=i==1||i==2||i==4?-1.:1.;vec3 A=(VM*vec4(a.xyz,1.)).xyz,B=(VM*vec4(b.xyz,1.)).xyz,p=f?B:A,n=normalize(cross(B-A,A)+1e-9);float d=length(p);
+ disc=vec2(0.);e=s;hot=a.w;ph=dot(f?b.xyz:a.xyz,vec3(31.,43.,-27.));g=b.w;if(hot>10.5){disc=vec2(-s,f?1.:-1.)*1.3;p=(A+B)*.5+vec3(disc,0.)*length(B-A)*.5*(wide>2.?2.2:1.);}else p+=n*s*max(.0011*thin,d*.0011)*wide;p*=.988;gl_Position=P*vec4(p,1.);}`;
 const WIREF=`#version 300 es
 precision highp float;in float e,g,hot,ph;in vec2 disc;out vec4 o;uniform vec3 tint,c[6];uniform float power,now,beat;
 const vec3 OWN[6]=vec3[6](vec3(1.,.42,.3),vec3(1.,.78,.38),vec3(.5,.84,1.),vec3(.72,.46,1.),vec3(.4,.95,.7),vec3(1.,.94,.88));
@@ -1005,7 +1005,7 @@ let P={},tex=[],fbo=[],W=0,H=0,pp=0,scale=1,half,quad,lb,buf=new Float32Array(5*
 let fa=S.flow,fbn=S.flow,fm=1,sa=S.shape,sb=S.shape,sm=1,pal=COLORS[CN[S.color]].map(rgb),soft=SOFT[S.shape],changeAt=0;
 const period=()=>S.every;changeAt=period();
 function prog(v,f){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
-  gl.bindAttribLocation(p,0,'a');gl.bindAttribLocation(p,1,'b');gl.linkProgram(p);const u={};return{p,u:n=>u[n]??=gl.getUniformLocation(p,n)}}
+  gl.bindAttribLocation(p,0,'a');gl.bindAttribLocation(p,1,'b');gl.linkProgram(p);const u={};return{p,u:n=>n in u?u[n]:u[n]=gl.getUniformLocation(p,n)}}
 function setup(){pool3=[];free3=[];half=gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float');P={warp:prog(VS,WARP),line:prog(LV,LF),show:prog(VS,SHOW),strand:prog(STRAND,STRANDF),veil:prog(VEIL,VEILF),sim:prog(VS,SIM),grip3:prog(VS,CATCH),solid:prog(SOLID,SOLIDF),wire:prog(WIRE,WIREF),dust:prog(DUST,DUSTF),tag:prog(TAG,TAGF)};wireB=gl.createBuffer();
   const deep=gl.getExtension('EXT_color_buffer_float');sims=[0,1].map(()=>{const f=gl.createFramebuffer(),t=[0,1,2].map(i=>{const x=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,x);gl.texStorage2D(gl.TEXTURE_2D,1,deep?gl.RGBA32F:gl.RGBA16F,96,MAXS);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
       gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+i,gl.TEXTURE_2D,x,0);return x});gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1,gl.COLOR_ATTACHMENT2]);return{f,t}});calm();solidB=gl.createBuffer();holdT=[0,1].map(()=>{const x=gl.createTexture(),f=gl.createFramebuffer();gl.bindTexture(gl.TEXTURE_2D,x);gl.texStorage2D(gl.TEXTURE_2D,1,deep?gl.RGBA32F:gl.RGBA16F,1,MAXS);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,x,0);gl.clearBufferfv(gl.COLOR,0,[.5,0,0,9]);return{x,f}});
@@ -1061,6 +1061,7 @@ function sparks(amt,wide,t){
     for(let i=0;i<4;i++){const m=p[i],o=p[(i+1)%4];put(d.x,d.y,0,q,h);put(m[0],m[1],1,q,h);put(o[0],o[1],1,q,h)}}
   gl.bufferData(gl.ARRAY_BUFFER,buf.subarray(0,n),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,n/5)}
 function tri(){gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.disableVertexAttribArray(1);gl.drawArrays(gl.TRIANGLES,0,3)}
+let half3=0;
 function draw(dt){
   const k=Math.min(3,dt*60),asp=W/H;T+=dt*st.speed;listen(T);if(!xr&&jamOn()){J.play(dt,flatHands(),6);J.frame(dt)}ink3()
   const quick=S.every?Math.min(1,period()/7):1;fm=Math.min(1,fm+dt/3.5/quick);sm=Math.min(1,sm+dt/2.5/quick);soft+=(SOFT[sb]-soft)*(1-Math.exp(-dt*1.5));if(sb===7||sm<1&&sa===7)move(dt,T);
@@ -1139,14 +1140,11 @@ function grab(frame,now){
 // everything here runs every frame with hands in view, so it writes straight into fixed arrays instead of making new lists
 const TOUCH=[[0,.085],[11,.13],[4,.055],[9,.055],[14,.055],[19,.05],[24,.05]]; // joint number, size
 const CHAINS=[[1,4],[5,9],[10,14],[15,19],[20,24]],WEB=[[5,10],[10,15],[15,20],[6,11],[11,16],[16,21],[1,5],[2,6]];
-const palms=new Map(),bones=new Map();let wakes=[],hn=0,wn=0;
-const wire=new Float32Array(48*4500),handA=new Float32Array(72),wasA=new Float32Array(54),gripA=new Float32Array(18),handKey=new Array(18),lastAt=new Map();
+let jamT=0;const palms=new Map(),bones=new Map();let wakes=[],hn=0,wn=0;
+const wire=new Float32Array(8*4500),handA=new Float32Array(72),wasA=new Float32Array(54),gripA=new Float32Array(18),handKey=new Array(18),lastAt=new Map();
 const HEX=Array.from({length:7},(_,i)=>[Math.cos(i*Math.PI/3),Math.sin(i*Math.PI/3)]),ringP=new Float32Array(25*21);
 function line(ax,ay,az,bx,by,bz,g,q=0){
-  if(wn>wire.length-48)return;const w=wire;let n=wn;
-  for(let i=0;i<6;i++){const f=i===2||i>3;
-    w[n]=f?bx:ax;w[n+1]=f?by:ay;w[n+2]=f?bz:az;w[n+3]=(i<2?(i?-1:1):i===2?1:i===5?-1:1)*(1+q);w[n+4]=f?ax:bx;w[n+5]=f?ay:by;w[n+6]=f?az:bz;w[n+7]=g;n+=8}
-  wn=n}
+  if(wn>wire.length-8)return;const w=wire,n=wn;w[n]=ax;w[n+1]=ay;w[n+2]=az;w[n+3]=q;w[n+4]=bx;w[n+5]=by;w[n+6]=bz;w[n+7]=g;wn=n+8}
 function circle(c,x,y,r,n,g,q=0){let px,py,pz;for(let i=0;i<=n;i++){const a=i/n*6.2832,k=Math.cos(a)*r,s=Math.sin(a)*r,qx=c[0]+x[0]*k+y[0]*s,qy=c[1]+x[1]*k+y[1]*s,qz=c[2]+x[2]*k+y[2]*s;if(i)line(px,py,pz,qx,qy,qz,g,q);px=qx;py=qy;pz=qz}}
 function readHand(frame,src){ // all 25 joints in one call where the browser can
   let b=bones.get(src);if(!b)bones.set(src,b={sp:[...src.hand.values()],m:new Float32Array(400),r:new Float32Array(25).fill(.008)});
@@ -1281,13 +1279,15 @@ function scene3(now,frame){
   let rot=null;const shared=(p,VM,Q)=>{gl.useProgram(p.p);gl.uniformMatrix4fv(p.u('VM'),false,VM);gl.uniformMatrix4fv(p.u('P'),false,Q);gl.uniform1f(p.u('now'),T);gl.uniform1f(p.u('swell'),swell);
     gl.uniform1f(p.u('mixf'),ease);gl.uniform1f(p.u('head'),row+rowT);gl.uniform1f(p.u('run'),run3);gl.uniform1f(p.u('count'),STRANDS);for(const n in st)gl.uniform1f(p.u('k'+n[0].toUpperCase()+n.slice(1)),st[n]);gl.uniform2fv(p.u('bead'),beads);gl.uniform1f(p.u('kJam'),jamming?1:0);gl.uniform1i(p.u('lines'),5);if(jamming){gl.uniform4fv(p.u('mine3'),style3);gl.uniform3fv(p.u('mood3'),J.mood())}gl.uniform1f(p.u('kDot'),st.dot*.38*hand3);gl.uniform1f(p.u('kScale'),hand3);gl.uniform1f(p.u('kWind'),hs.wind);gl.uniform1f(p.u('kClose'),close3);gl.uniform1f(p.u('kFill'),st.fill*(1-.38*close3));gl.uniform1f(p.u('kGlow'),st.glow*(1-.4*close3));gl.uniform1f(p.u('kSmoke'),st.smoke*(1-.3*close3));gl.uniform1i(p.u('held'),4);gl.uniform4fv(p.u('fing'),fing3);gl.uniform3fv(p.u('side'),side3);gl.uniformMatrix4fv(p.u('look'),false,look3);gl.uniform1f(p.u('kBody'),Math.min(1,st.line/.3));gl.uniform1i(p.u('ga'),A3.g);gl.uniform1i(p.u('gb'),B3.g);gl.uniform1f(p.u('ha'),A3.h);gl.uniform1f(p.u('hb'),B3.h);gl.uniform1f(p.u('ta'),A3.t);gl.uniform1f(p.u('tb'),B3.t);gl.uniform1i(p.u('fa'),formA);gl.uniform1i(p.u('fb'),formB);
     gl.uniform1i(p.u('hist'),0);gl.uniform1i(p.u('pull'),1);gl.uniform1i(p.u('trail'),2);if(rot)gl.uniformMatrix3fv(p.u('turn'),false,rot)};
-  {const A=sims[simAt],B=sims[1-simAt],p=P.sim;gl.bindFramebuffer(gl.FRAMEBUFFER,B.f);gl.viewport(0,0,96,STRANDS);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
+  jamT=jamming?jamT+dt:0;if(jamT>2)wrap3.fill(0);else{const A=sims[simAt],B=sims[1-simAt],p=P.sim; // no strands to catch while making music, so once they have settled this can rest
+gl.bindFramebuffer(gl.FRAMEBUFFER,B.f);gl.viewport(0,0,96,STRANDS);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
     const put=x=>{for(const i of[1,2,3]){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,x&&x[[0,0,2,1][i]])}gl.activeTexture(gl.TEXTURE0)};put(A.t);
     shared(p,model,model);gl.uniform1i(p.u('vel'),3);gl.uniform1f(p.u('dt'),Math.min(dt,.03));gl.uniform1i(p.u('hands'),jamming?0:hn);if(hn&&!jamming){gl.uniform4fv(p.u('hand'),handA);gl.uniform3fv(p.u('was'),wasA);gl.uniform1fv(p.u('grip'),gripA)}
-    tri();simAt=1-simAt;put(B.t);
+    tri();simAt=1-simAt;
     {const q=P.grip3,unit4=x=>{gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,x);gl.activeTexture(gl.TEXTURE0)};unit4(holdT[0].x);gl.bindFramebuffer(gl.FRAMEBUFFER,holdT[1].f);gl.viewport(0,0,1,MAXS);
      shared(q,model,model);gl.uniform1f(q.u('dt'),Math.min(dt,.05));gl.uniform1f(q.u('kCatch'),near3&&!jamming?hs.catch:0);gl.uniform1f(q.u('kNear'),hs.reach/100*Math.sqrt(hand3*palm3));gl.uniform2fv(q.u('calm'),calm3);gl.uniform2fv(q.u('here'),here3);tri();holdT.reverse();unit4(holdT[0].x);wraps()}
     gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.enable(gl.DEPTH_TEST)}
+  for(const i of[1,2,3]){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,sims[simAt].t[[0,0,2,1][i]])}gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,holdT[0].x);gl.activeTexture(gl.TEXTURE0);const SN=jamming?6*J.used():STRANDS; // only the strands that belong to a line
   for(const view of pose.views){
     if(level3)view.requestViewportScale?.([1,.85,.75,.65][level3]);const vp=layer.getViewport(view);if(!vp)continue;gl.viewport(vp.x,vp.y,vp.width,vp.height);
     const VM=mul(view.transform.inverse.matrix,model),Q=view.projectionMatrix,I=view.transform.inverse.matrix;
@@ -1296,16 +1296,16 @@ function scene3(now,frame){
       gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.disable(gl.BLEND);gl.depthMask(true);gl.colorMask(false,false,false,false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,2);gl.drawArrays(gl.TRIANGLES,0,sn/3);gl.disable(gl.POLYGON_OFFSET_FILL);gl.colorMask(true,true,true,true)}
     const fine3=[260,230,200,170][level3],soft3=[200,170,150,130][level3],sheet3=[120,104,88,72][level3];
     let p=P.strand;shared(p,VM,Q);gl.uniform3fv(p.u('c'),flat);gl.uniform1f(p.u('segs'),fine3);
-    gl.disable(gl.BLEND);gl.depthMask(true);gl.uniform1f(p.u('glow'),1);if(st.line>.01)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,(fine3+1)*2,STRANDS);
-    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE_MINUS_DST_COLOR,gl.ONE);gl.depthMask(false);gl.uniform1f(p.u('glow'),11);gl.uniform1f(p.u('segs'),soft3);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,(soft3+1)*2,STRANDS);
-    if(st.smoke>.03){p=P.veil;shared(p,VM,Q);gl.uniform3fv(p.u('c'),flat);gl.uniform1f(p.u('segs'),sheet3);gl.uniform1f(p.u('layers'),layers);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,(sheet3+1)*2,STRANDS*layers)}
+    gl.disable(gl.BLEND);gl.depthMask(true);gl.uniform1f(p.u('glow'),1);if(st.line>.01)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,(fine3+1)*2,SN);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE_MINUS_DST_COLOR,gl.ONE);gl.depthMask(false);gl.uniform1f(p.u('glow'),11);gl.uniform1f(p.u('segs'),soft3);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,(soft3+1)*2,SN);
+    if(st.smoke>.03){p=P.veil;shared(p,VM,Q);gl.uniform3fv(p.u('c'),flat);gl.uniform1f(p.u('segs'),sheet3);gl.uniform1f(p.u('layers'),layers);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,(sheet3+1)*2,SN*layers)}
     gl.blendFunc(gl.ONE,gl.ONE);
     if(wn){ // hands: full strength in the open, dimmer where strands are in front, never hidden
       p=P.wire;gl.useProgram(p.p);gl.uniformMatrix4fv(p.u('VM'),false,I);gl.uniformMatrix4fv(p.u('P'),false,Q);gl.uniform3fv(p.u('tint'),pal[5].map((v,i)=>v*.75+pal[4][i]*.25));
-      gl.bindBuffer(gl.ARRAY_BUFFER,wireB);if(view===pose.views[0])gl.bufferData(gl.ARRAY_BUFFER,wire.subarray(0,wn),gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(0,4,gl.FLOAT,false,32,0);gl.vertexAttribPointer(1,4,gl.FLOAT,false,32,16);
+      gl.bindBuffer(gl.ARRAY_BUFFER,wireB);if(view===pose.views[0])gl.bufferData(gl.ARRAY_BUFFER,wire.subarray(0,wn),gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(0,4,gl.FLOAT,false,32,0);gl.vertexAttribPointer(1,4,gl.FLOAT,false,32,16);gl.vertexAttribDivisor(0,1);gl.vertexAttribDivisor(1,1);
       gl.uniform1f(p.u('thin'),palm3);gl.uniform3fv(p.u('c'),flat);gl.uniform1f(p.u('now'),T);gl.uniform1f(p.u('beat'),pulse3);
-      for(const[wide,power,deep]of[[1,.5,false],[1.2,.75,true],[7,.12,true]]){deep?gl.enable(gl.DEPTH_TEST):gl.disable(gl.DEPTH_TEST);gl.uniform1f(p.u('wide'),wide);gl.uniform1f(p.u('power'),power);gl.drawArrays(gl.TRIANGLES,0,wn/8)}
-      gl.enable(gl.DEPTH_TEST);gl.disableVertexAttribArray(1)}
+      for(const[wide,power,deep]of[[1,.5,false],[1.2,.75,true],[7,.12,true]]){deep?gl.enable(gl.DEPTH_TEST):gl.disable(gl.DEPTH_TEST);gl.uniform1f(p.u('wide'),wide);gl.uniform1f(p.u('power'),power);gl.drawArraysInstanced(gl.TRIANGLES,0,6,wn/8)}
+      gl.vertexAttribDivisor(0,0);gl.vertexAttribDivisor(1,0);gl.enable(gl.DEPTH_TEST);gl.disableVertexAttribArray(1)}
     if(words3.length){if(!wordT)tagSheet();p=P.tag;gl.useProgram(p.p);gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,wordT);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(p.u('s'),6);gl.uniformMatrix4fv(p.u('VM'),false,I);gl.uniformMatrix4fv(p.u('P'),false,Q);gl.disable(gl.DEPTH_TEST);
       for(const w of words3){const c=tagAt[w.t];if(!c)continue;gl.uniform3fv(p.u('pos'),w.p);gl.uniform2f(p.u('dim'),w.h*c[4]*1.6,w.h*1.6);gl.uniform4f(p.u('cut'),c[0],c[1],c[2],c[3]);gl.uniform1f(p.u('fade'),w.a);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}gl.enable(gl.DEPTH_TEST)}
     p=P.dust;shared(p,VM,Q);gl.uniform3fv(p.u('c'),pal[4]);
