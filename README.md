@@ -4,7 +4,7 @@ A music visualizer that runs in the browser and installs as an app. It opens wit
 
 The music maker has its own address to share: https://evajurman.github.io/lantern-drift/music/
 
-Curious why it sounds good? [How the music works](HOW-IT-WORKS.md) covers the music theory, the math and the decisions behind it.
+Curious why it sounds good? [How the music works](HOW-IT-WORKS.md) covers the music theory and math behind it.
 
 Sound is analyzed live on the device. It is never recorded, played back or uploaded.
 

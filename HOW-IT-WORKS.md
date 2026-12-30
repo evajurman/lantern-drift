@@ -11,7 +11,6 @@ The music theory and math behind [Lantern Drift's music maker](https://evajurman
 - [Instruments](#instruments)
 - [Loudness](#loudness)
 - [Rings](#rings)
-- [Ideas that were dropped](#ideas-that-were-dropped)
 - [Limits](#limits)
 
 ## Lines to notes
@@ -163,18 +162,6 @@ The last value is depth, `z`. For a figure of size `R`, perspective scales each 
 ```
 
 Drums turn once every 4 bars, bass every 6 and chords every 8. Rings lie flat when the mouse is near, so the dots can be clicked, and when the device is set to reduce motion.
-
-## Ideas that were dropped
-
-| Idea | Reason |
-|---|---|
-| A band that joined in by itself | Took away control |
-| Thinning out notes when things got busy | Sounded like missing notes |
-| Dark to bright as a main control | Not the kind of change we wanted |
-| A "swarm" control that multiplied notes | Glitchy and slow |
-| Pulling a line with both hands for volume | Hard to time |
-| Moving a line closer for volume | Conflicted with moving it to place it |
-| Undo | Replaced by throwing a line away |
 
 ## Limits
 
