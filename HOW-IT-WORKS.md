@@ -265,10 +265,12 @@ B = B_1 \left(\frac{B_2}{B_1}\right)^{s}
 
 ## How the band is drawn
 
-Each part is one bar of sixteen steps. While you watch, the band takes three shapes, eight bars each, and blends from one to the next over the last five beats:
+Each part is one bar of sixteen steps. While you watch, the band takes five shapes, eight bars each, and blends from one to the next over the last five beats:
 
 - **Dandelion:** steps are seeds around a center, on slowly turning spheres
+- **Gyroscope:** each part is a ring that turns on its own axis, once every four bars for drums, six for bass and eight for chords
 - **Braid:** strands weave through a ring
+- **Pool:** rings lie on still water, and each note lifts off and sends ripples around its ring
 - **Wreath:** strands coil around a ring
 
 For editing, every shape opens into rows, with time running left to right. A bright bar shows the current step.

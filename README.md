@@ -79,12 +79,14 @@ Choose **XR** and press **Make music**. The space starts silent and empty, and e
 - Left: **Drums**, **Bass** and **Chords** step through three patterns, then your own if you have made one, then off. Hold **Clear all** to start over
 - Right: **Reverb**, **Speed**, **Drift**, **Volume** and **Pause**. The controller grip pauses too
 
-**The band floats in the middle**, turning from one shape into the next. Put your hands in and play with it. This never changes the music.
+**The band floats in the middle**, turning from one shape into the next: a dandelion, a gyroscope, a braid, a pool and a wreath.
+
+**Every thread answers your hands**: the band, the low line and the lines you drew. This never changes the music.
 
 - A slow finger catches a thread, which winds around it, and the notes slide past as they play
 - Pull gently: the thread stretches, then springs back when it lets go
-- Sweep through: the whole shape spins, then comes round to face you again
-- Flick: shakes everything off
+- Sweep through the band: the whole shape spins, then comes round to face you again
+- Flick or pinch: shakes everything off
 
 **Edit band**, at the left, opens the band into rows. Quick pinch it again when you are done.
 
