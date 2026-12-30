@@ -20,7 +20,7 @@ At the top right, on every screen: how often the look changes (every 4 seconds u
 
 ## XR
 
-On glasses or a headset with WebXR, open the page in its browser and choose **XR**. Turn on **Device sound** to follow whatever the device is playing, or **Make music**, then press **XR** at the bottom right (or `X`). XR has its own 3D scene: strands that knot, link and weave through each other and leave silky trails, wireframe versions of your hands, and the last second of sound running along the strands. See-through and passthrough devices show it in the room; closed headsets show it on black.
+On glasses or a headset with WebXR, open the page in its browser and choose **XR**. **Make music** goes straight in. To follow whatever the device is playing instead, turn on **Device sound**, then press **XR** at the bottom right (or `X`). XR has its own 3D scene: strands that knot, link and weave through each other and leave silky trails, wireframe versions of your hands, and the last second of sound running along the strands. See-through and passthrough devices show it in the room; closed headsets show it on black.
 
 - Your hands work at whatever distance the sculpture is, reaching out to match
 - Closed or cupped hand: catches strands and drags them along
@@ -62,7 +62,7 @@ What you make is kept in your browser on this device, so clearing the site's dat
 
 ## Make music in XR
 
-Choose **XR** and press **Make music**, then **XR**. The space starts silent and empty, and everything that plays can be seen.
+Choose **XR** and press **Make music**. The space starts silent and empty, and everything that plays can be seen. When you leave, your song is kept until you close the page.
 
 - Pinch the air and move: draws a line that loops. Higher is a higher note; slow is soft and sparse, fast is strong and quick. After the first one, drums, bass and chords join by themselves, written to fit it
 - Carry a line and let go: it stays there. Higher or lower shifts all its notes
@@ -79,7 +79,14 @@ Choose **XR** and press **Make music**, then **XR**. The space starts silent and
 - Left: **Drums**, **Bass** and **Chords** step through three patterns, then your own if you have made one, then off. Hold **Clear all** to start over
 - Right: **Reverb**, **Speed**, **Drift**, **Volume** and **Pause**. The controller grip pauses too
 
-**The band floats in the middle**, turning from one shape into the next. Bring a hand near and it opens into rows.
+**The band floats in the middle**, turning from one shape into the next. Put your hands in and play with it. This never changes the music.
+
+- A slow finger catches a thread, which winds around it, and the notes slide past as they play
+- Pull gently: the thread stretches, then springs back when it lets go
+- Sweep through: the whole shape spins, then comes round to face you again
+- Flick: shakes everything off
+
+**Edit band**, at the left, opens the band into rows. Quick pinch it again when you are done.
 
 - Quick pinch a row: opens that part wide, with the rest dimmed
 - Quick pinch a dot: changes it. Drums switch on and off; bass steps up through four notes, then off; chords go long, short, second chord, off
