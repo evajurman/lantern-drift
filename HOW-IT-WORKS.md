@@ -1,8 +1,7 @@
 # How the music works
 
-The rules, music theory and math behind [Lantern Drift's music maker](https://evajurman.github.io/lantern-drift/music/). This describes the version for a regular screen. [The glasses version](#in-the-glasses) follows the same rules with different controls.
+The music theory and math behind [Lantern Drift's music maker](https://evajurman.github.io/lantern-drift/music/).
 
-- [Rules](#rules)
 - [Lines to notes](#lines-to-notes)
 - [Scales](#scales)
 - [Bass and chords](#bass-and-chords)
@@ -14,15 +13,6 @@ The rules, music theory and math behind [Lantern Drift's music maker](https://ev
 - [Rings](#rings)
 - [Ideas that were dropped](#ideas-that-were-dropped)
 - [Limits](#limits)
-- [In the glasses](#in-the-glasses)
-
-## Rules
-
-1. Everything you hear has a shape on the screen.
-2. Height is pitch, and hand movement is rhythm.
-3. The system limits which notes exist, not what you do with them.
-4. Edits last. A changed drum pattern survives a new style, and a moved bass note survives a new scale.
-5. Every sound is calculated in the browser. There are no audio files.
 
 ## Lines to notes
 
@@ -32,7 +22,7 @@ Time is divided into steps, sixteen to a bar. At `B` beats per minute, one step 
 U = \frac{15}{B} \text{ seconds}
 ```
 
-- **Rhythm:** a note plays each time your hand has moved 14% of the picture's shorter side, snapped to the nearest step. Faster drawing gives more notes, slightly louder. Holding still gives one note per bar.
+- **Rhythm:** hand movement sets the rhythm. A note plays each time your hand has moved 14% of the picture's shorter side, snapped to the nearest step. Faster drawing gives more notes, slightly louder. Holding still gives one note per bar.
 - **Pitch:** height is divided into 15 scale steps. For scale step `d`, in a scale `s` with `n` notes:
 
 ```math
@@ -191,14 +181,5 @@ Drums turn once every 4 bars, bass every 6 and chords every 8. Rings lie flat wh
 - No scale has more than six notes, so tunes that need all seven notes of a major scale, such as "Happy Birthday," can't be played.
 - Everything is centered on D, with no key changes.
 - The band always plays in 4/4, though lines can loop at other lengths.
-
-## In the glasses
-
-- **Drawing:** a note plays about every 4.5 cm of hand travel, across 19 pitches.
-- **Wrist twists:** with a line selected, the right wrist changes its sound (about 22° per setting) and the left changes its speed (about 27°). Going back takes a deliberate turn, so small wobbles don't switch settings.
-- **Pinching:** controls glow when your hand is near, and the one closest to your fingers is grabbed.
-- **Throwing:** a line released faster than 0.8 meters per second is thrown away.
-- **Rings:** pinching a closed ring opens it wide enough to edit.
-- **Answers:** these are always on.
 
 The music maker is a single file with no build step: [`music/index.html`](music/index.html).
