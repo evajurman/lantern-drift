@@ -7,9 +7,13 @@ The music theory and math behind [Lantern Drift's music maker](https://evajurman
 - [Bass and chords](#bass-and-chords)
 - [Loop lengths](#loop-lengths)
 - [Answers](#answers)
+- [Families](#families)
+- [Solos](#solos)
 - [Styles and energy](#styles-and-energy)
 - [Instruments](#instruments)
 - [Loudness](#loudness)
+- [Reverb](#reverb)
+- [Crossing between songs](#crossing-between-songs)
 - [Rings](#rings)
 - [Limits](#limits)
 
@@ -84,7 +88,7 @@ At 120 beats per minute, that is about 100 hours. All lengths are whole beats, s
 
 ## Answers
 
-Lines take turns adding notes for four bars each, followed by four plain bars. The added notes play on a second, labeled strand. The **Answers** button turns them off.
+A line adds notes to itself for four bars. The added notes play on a second, labeled strand. The **Drift** lantern has three settings: lines stay still, lines answer themselves, or lines answer and have families.
 
 | Answer | What it plays |
 |---|---|
@@ -98,11 +102,55 @@ Lines take turns adding notes for four bars each, followed by four plain bars. T
 - **Blues:** with six notes, three steps down can land on a tritone. Harmonies are worked out as if the blue note weren't there, and the blue note borrows the harmony of the note below it.
 - **Echo timing:** three steps is a dotted eighth note, which falls between beats. The echo effect in the mix uses the same delay.
 
+## Families
+
+With Drift on families, something happens every four bars, in this order:
+
+answer → two or three lines meet → a new line → answer → meet → new line → line solo → band solo → calm
+
+A new line takes something from each parent:
+
+- **Shape** from the first, remixed: upside down, backward, stretched, folded, calmed, or combined with the second parent's shape
+- **Rhythm** from the second, sometimes only the first half
+- **Sound** from the third, if there is one
+
+To keep families varied, each remix is scored by how far it is from the lines already there. Each shape is sampled at 24 points and scaled to a mean of 0 and a standard deviation of 1. The distance between shapes `p` and `q` is:
+
+```math
+D = \sqrt{\frac{1}{24}\sum_{i=1}^{24}(p_i - q_i)^2}
+```
+
+The remix farthest from its nearest neighbor usually wins. If every score is below 0.75, a new random curve is used instead.
+
+- **Range:** a new line is placed at the height with the fewest lines around it, so melodies don't crowd each other.
+- **Fitting the chord:** on beats 1 and 3, and under long notes, a new line's note moves up to two scale steps to reach a note of the chord. The lines you draw are never changed.
+- **Fading:** when there are more than three lines, one fades over four bars. Older lines, and those most like the newcomer, go first. Touching a fading line keeps it.
+
+## Solos
+
+**Line solo.** The newest line plays for four bars in its own sound. Every note comes from a line on screen, with a thread showing which one.
+
+| Bar | Notes |
+|---|---|
+| 1 | Up to five notes of its own tune |
+| 2 | A piece of another line |
+| 3 | The notes of bar 1 on the rhythm of bar 2, three scale steps higher |
+| 4 | The notes of bar 1 backward, moved up near the top of the range, then the root of the chord |
+
+**Band solo.** The drums, bass and chords that are switched on keep their patterns, and it builds:
+
+| Bar | What is added |
+|---|---|
+| 1 | The style's hardest drum pattern |
+| 2 | Extra bass or chord notes, timed from one of your lines |
+| 3 | The same for the other part |
+| 4 | Both, and a drum fill |
+
 ## Styles and energy
 
 The direction you pull the middle light picks the style. The distance sets the energy, from 0 to 1, which controls:
 
-- **Tempo**, within the style's range. Rock runs from 84 to 158 beats per minute, and House from 112 to 130.
+- **Tempo**, within the style's range. Rock runs from 84 to 158 beats per minute, and House from 112 to 130. The **Speed** lantern, at position `z` from 0 to 1, multiplies this by `2^(1.7(z − 0.5))`, from about 0.55 to 1.8 times.
 - **Drums**, by blending a gentle pattern with a hard one. Each digit is how strongly to hit, and faint hits are dropped:
 
   ```
@@ -116,7 +164,7 @@ Styles also set:
 
 - **Swing:** how late every second step plays. Lo-fi is 30% of a step, and Rock is none.
 - **Pumping:** in House, each kick lowers the bass and chords by up to 60%, and they recover before the next.
-- **Room:** the amount of reverb. Orchestra has the most, and 8-bit has none.
+- **Room:** the amount of reverb. Orchestra has the most, and 8-bit the least.
 
 ## Instruments
 
@@ -146,6 +194,25 @@ For a volume position `z` from 0 to 1:
 ```
 
 Equal slider moves are equal changes in decibels, over a 21 dB range.
+
+Each style also has its own level for drums, bass and chords, set by measuring them. The measurements weigh frequencies roughly as ears do, once at full range and once without the lows, as a small speaker would play them.
+
+## Reverb
+
+Reverb is convolution with fading noise. The **Reverb** lantern has three rooms, with noise lasting 2.6, 4.6 or 8 seconds. Dry also turns off the echo and shortens notes to half their length, up to 1.6 steps, so there is silence between them.
+
+## Crossing between songs
+
+Moving to another saved song starts at the next bar line and takes two bars.
+
+- **Lines** from both songs overlap, one set fading out as the other fades in. Notes are stored as scale steps, not pitches, so both songs are always in the same scale.
+- **Tempo** moves from `B₁` to `B₂` by equal ratios, where `t` runs from 0 to 1 and `s = t²(3 − 2t)`:
+
+```math
+B = B_1 \left(\frac{B_2}{B_1}\right)^{s}
+```
+
+- **Scale, bass notes, style and rings** change together at the bar line halfway through.
 
 ## Rings
 

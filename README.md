@@ -35,17 +35,26 @@ Forms, colors and styles drift through endless blends, each on its own clock, st
 
 ## Make music on a screen
 
-Choose **Make music** and press **Start**. It works with a mouse, a trackpad or a finger.
+Choose **Make music** and touch the light in the middle. It works with a mouse, a trackpad or a finger.
 
 - Drag on empty space: draws a line that loops. Higher is a higher note
 - Click a line: work on it alone. Drag the light beside it for volume, and choose its sound, or give it the bass, chords or drums
-- Drag a line to carry it, or flick it off the page to throw it away
-- **Drums**, **Bass** and **Chords** add rings of dots, with three patterns each. Click a dot to change it. The rings turn while they play and lie flat when the mouse comes near
+- Drag a line to carry it, flick it away to throw it out, or drop it on another line and they have a child
 - Drag a note on the low line: changes the bass and its chord together
 - Drag the middle light toward a style. Further out is harder and faster. Click it for the next scale
-- **Answers**: lines take turns to grow a second strand that plays a harmony, an echo or the notes in between. Turn it off to hear only what you drew
 
-What you make is kept in your browser on this device.
+**The lanterns** are the controls. Tap one for its next setting, or pull it down for more.
+
+- **Drums**, **Bass** and **Chords** add rings of dots, with three patterns each. Click a dot to change it. The rings turn while they play and lie flat when the mouse comes near
+- **Reverb**: a room, a hall, a cave, or dry, which also makes notes short and sharp
+- **Speed**: slow, steady or fast
+- **Drift**: lines stay as you drew them, answer themselves, or have families, grow old and take solos. Touch a fading line to keep it
+
+The moon is the volume, and the whirlpool clears everything.
+
+**Songs**, at the bottom left, keeps up to ten. Each shows its style, speed and four bass notes. Choosing one crosses over to it in two bars.
+
+What you make is kept in your browser on this device, so clearing the site's data erases it.
 
 ## Make music in XR
 
