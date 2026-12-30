@@ -5,16 +5,18 @@ The music theory and math behind [Lantern Drift's music maker](https://evajurman
 - [Lines to notes](#lines-to-notes)
 - [Scales](#scales)
 - [Bass and chords](#bass-and-chords)
+- [A band from one line](#a-band-from-one-line)
 - [Loop lengths](#loop-lengths)
 - [Answers](#answers)
 - [Families](#families)
+- [The journey](#the-journey)
 - [Solos](#solos)
 - [Styles and energy](#styles-and-energy)
 - [Instruments](#instruments)
 - [Loudness](#loudness)
 - [Reverb](#reverb)
 - [Crossing between songs](#crossing-between-songs)
-- [Rings](#rings)
+- [How the band is drawn](#how-the-band-is-drawn)
 - [Limits](#limits)
 
 ## Lines to notes
@@ -34,7 +36,7 @@ m = 50 + 12\left\lfloor \frac{d}{n} \right\rfloor + s_{d \bmod n} \qquad\qquad f
 
 `m` is a MIDI note number. 50 is the D below middle C, and every scale starts on D.
 
-- **Length:** when you let go, the loop rounds up to a whole number of beats, from 2 to 16.
+- **Length:** when you let go, the loop rounds up to a whole number of beats, from 2 to 16. The first line of a song rounds up to whole bars instead (or two beats, if it is that short), and its first note becomes the first beat.
 
 ## Scales
 
@@ -74,6 +76,35 @@ Each style has its own progression, which plays while you are in its home scale:
 | House | Minor | Dm9 · B♭maj7 · Gm7 · Am7 | i – VI – iv – v |
 | 8-bit | Major | D · Bm · G · A | I – vi – IV – V |
 
+## A band from one line
+
+Drums, bass and chords join two bars apart, each written around the first line. The line is boiled down to 16 numbers: how strongly it plays on each step of a bar.
+
+- **Drums** use whichever of the style's three patterns has its kick on the line's strongest steps. Up to two more kicks are added there.
+- **Bass** favors the pattern that lands with the kick.
+- **Chords** favor the pattern that plays where the line rests.
+
+**Choosing the four bass notes.** Every possible progression is scored, 4,096 of them in most scales, and the best one wins. For each bar, every melody note is compared with the chord:
+
+| The note is | Points |
+|---|---|
+| The root | 1.15 |
+| Another note of the chord | 1 |
+| A semitone from a note of the chord | −0.9 |
+| Anything else | −0.2 |
+
+Each note is weighted by its strength, the square root of its length, and its beat: 1.8 on beats 1 and 3, 1.3 on beats 2 and 4, and 0.8 between them. A progression also gains points for starting on D, ending on a chord that leads back to D, using different chords, and moving by fourths and fifths.
+
+The band listens again when all the lines it was written around are gone, or when you draw a new one. Parts and bass notes you changed yourself stay as they are.
+
+**Energy.** The first line also sets the song's energy:
+
+```math
+0.6\,a + 0.25\,b + 0.15\,c
+```
+
+`a` is notes per beat, `b` is the average jump between notes, and `c` is how fast it was drawn, each scaled from 0 to 1.
+
 ## Loop lengths
 
 Each line loops at its own length (polymeter). Lines start together again after the least common multiple of their lengths: 6 and 10 beats meet every 30.
@@ -88,7 +119,7 @@ At 120 beats per minute, that is about 100 hours. All lengths are whole beats, s
 
 ## Answers
 
-A line adds notes to itself for four bars. The added notes play on a second, labeled strand. The **Drift** lantern has three settings: lines stay still, lines answer themselves, or lines answer and have families.
+A line adds notes to itself for four bars. The added notes play on a second, labeled strand. The **Drift** star has three settings: lines stay still, lines answer themselves, or the song goes free.
 
 | Answer | What it plays |
 |---|---|
@@ -104,9 +135,7 @@ A line adds notes to itself for four bars. The added notes play on a second, lab
 
 ## Families
 
-With Drift on families, something happens every four bars, in this order:
-
-answer → two or three lines meet → a new line → answer → meet → new line → line solo → band solo → calm
+When the song goes free, two or three lines can meet, and four bars later they have a new line.
 
 A new line takes something from each parent:
 
@@ -125,6 +154,26 @@ The remix farthest from its nearest neighbor usually wins. If every score is bel
 - **Range:** a new line is placed at the height with the fewest lines around it, so melodies don't crowd each other.
 - **Fitting the chord:** on beats 1 and 3, and under long notes, a new line's note moves up to two scale steps to reach a note of the chord. The lines you draw are never changed.
 - **Fading:** when there are more than three lines, one fades over four bars. Older lines, and those most like the newcomer, go first. Touching a fading line keeps it.
+
+## The journey
+
+When the song goes free, something can happen every four bars. Events come in chapters of roughly 30 bars, which rise to a peak and usually end in calm.
+
+| Event | What changes |
+|---|---|
+| Answer | A line plays one of its answers |
+| Meet, then family | Lines have a new line |
+| The chords turn | One or two of the four bass notes change |
+| A part shifts | Drums, bass or chords change pattern |
+| A breath | One or two parts rest for two or four bars |
+| Solo | A line or the band takes the peak |
+| Home again | The way back, below |
+
+- **Chance and form:** events are drawn at random with different weights, but the same kind never comes twice in a row in a chapter's build-up.
+- **New chords:** progressions that keep two or three of the four notes are scored as above. One of the best 5 to 12 is drawn, with higher scores more likely.
+- **Coming home:** after one to three chapters away, the peak is a return. A tune you drew comes back as it was, with the chords the song began with.
+- **Energy** drifts up to a quarter of its range either way, following the chapter's rise and fall.
+- **Hands on:** touching anything holds these surprises for 8 bars, and they return to full strength over the next 32. A part you touched won't rest or shift for 16 bars. A bass note you move becomes part of home.
 
 ## Solos
 
@@ -150,7 +199,7 @@ The remix farthest from its nearest neighbor usually wins. If every score is bel
 
 The direction you pull the middle light picks the style. The distance sets the energy, from 0 to 1, which controls:
 
-- **Tempo**, within the style's range. Rock runs from 84 to 158 beats per minute, and House from 112 to 130. The **Speed** lantern, at position `z` from 0 to 1, multiplies this by `2^(1.7(z − 0.5))`, from about 0.55 to 1.8 times.
+- **Tempo**, within the style's range. Rock runs from 84 to 158 beats per minute, and House from 112 to 130. The **Speed** star, at position `z` from 0 to 1, multiplies this by `2^(1.7(z − 0.5))`, from about 0.55 to 1.8 times.
 - **Drums**, by blending a gentle pattern with a hard one. Each digit is how strongly to hit, and faint hits are dropped:
 
   ```
@@ -199,7 +248,7 @@ Each style also has its own level for drums, bass and chords, set by measuring t
 
 ## Reverb
 
-Reverb is convolution with fading noise. The **Reverb** lantern has three rooms, with noise lasting 2.6, 4.6 or 8 seconds. Dry also turns off the echo and shortens notes to half their length, up to 1.6 steps, so there is silence between them.
+Reverb is convolution with fading noise. The **Reverb** star has three rooms, with noise lasting 2.6, 4.6 or 8 seconds. Dry also turns off the echo and shortens notes to half their length, up to 1.6 steps, so there is silence between them.
 
 ## Crossing between songs
 
@@ -214,21 +263,17 @@ B = B_1 \left(\frac{B_2}{B_1}\right)^{s}
 
 - **Scale, bass notes, style and rings** change together at the bar line halfway through.
 
-## Rings
+## How the band is drawn
 
-Each ring is one bar of sixteen steps, starting at the top. While playing, a ring turns by an angle θ around an axis in its own plane. For a point `a` along that axis and `b` across it:
+Each part is one bar of sixteen steps. While you watch, the band takes three shapes, eight bars each, and blends from one to the next over the last five beats:
 
-```math
-(a,\ b,\ 0) \rightarrow (a,\ b\cos\theta,\ b\sin\theta)
-```
+- **Dandelion:** steps are seeds around a center, on slowly turning spheres
+- **Braid:** strands weave through a ring
+- **Wreath:** strands coil around a ring
 
-The last value is depth, `z`. For a figure of size `R`, perspective scales each point by:
+When the mouse comes near, every shape opens into rows, with time running left to right. A bright bar shows the current step.
 
-```math
-\text{scale} = \frac{2.6R}{2.6R - z}
-```
-
-Drums turn once every 4 bars, bass every 6 and chords every 8. Rings lie flat when the mouse is near, so the dots can be clicked, and when the device is set to reduce motion.
+The low line runs left to right through the four chords, and a light crosses it once every four bars.
 
 ## Limits
 

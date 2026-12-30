@@ -37,20 +37,24 @@ Forms, colors and styles drift through endless blends, each on its own clock, st
 
 Choose **Make music** and touch the light in the middle. It works with a mouse, a trackpad or a finger.
 
-- Drag on empty space: draws a line that loops. Higher is a higher note
+- Drag on empty space: draws a line that loops. Higher is a higher note. After the first one, drums, bass and chords join by themselves, written to fit it
 - Click a line: work on it alone. Drag the light beside it for volume, and choose its sound, or give it the bass, chords or drums
 - Drag a line to carry it, flick it away to throw it out, or drop it on another line and they have a child
 - Drag a note on the low line: changes the bass and its chord together
 - Drag the middle light toward a style. Further out is harder and faster. Click it for the next scale
+- Move the mouse over the band: it opens into rows, where you can click a dot to change it
 
-**The lanterns** are the controls. Tap one for its next setting, or pull it down for more.
+**The stars** are the controls. Tap one for its next setting, or drag up from it for more.
 
-- **Drums**, **Bass** and **Chords** add rings of dots, with three patterns each. Click a dot to change it. The rings turn while they play and lie flat when the mouse comes near
+- **Drums**, **Bass** and **Chords**: three patterns each, then off
 - **Reverb**: a room, a hall, a cave, or dry, which also makes notes short and sharp
 - **Speed**: slow, steady or fast
-- **Drift**: lines stay as you drew them, answer themselves, or have families, grow old and take solos. Touch a fading line to keep it
+- **Drift**: lines stay as you drew them, answer themselves, or the song goes free. Then lines have children, chords turn, parts rest and return, and your first tune finds its way home. Touch anything and it waits for you
+- **Volume**: drag up or down
 
-The moon is the volume, and the whirlpool clears everything.
+The whirlpool clears everything.
+
+**Pause** is at the bottom left, or press the space bar. The music keeps playing when you switch to another tab.
 
 **Songs**, at the bottom left, keeps up to ten. Each shows its style, speed and four bass notes. Choosing one crosses over to it in two bars.
 
