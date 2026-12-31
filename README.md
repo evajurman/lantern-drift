@@ -38,6 +38,7 @@ Forms, colors and styles drift through endless blends, each on its own clock, st
 Choose **Make music** and touch the light in the middle. It works with a mouse, a trackpad or a finger.
 
 - Drag on empty space: draws a line that loops. Higher is a higher note. After the first one, drums and bass join by themselves. A second line brings in the whole band, with chords that fit both
+- The bumps in the first line set the beat, and are counted as you draw: three make a waltz, four or eight are in four, six are a rolling beat
 - Click a line: work on it alone. Drag the light beside it for volume, and choose its sound, or give it the bass, chords or drums
 - Drag a line to carry it, flick it away to throw it out, or drop it on another line and they have a child
 - Drag a note on the low line: changes the bass and its chord together
@@ -50,6 +51,7 @@ Choose **Make music** and touch the light in the middle. It works with a mouse, 
 - **Drums**, **Bass** and **Chords**: three patterns each, then off
 - **Reverb**: a room, a hall, a cave, or dry, which also makes notes short and sharp
 - **Speed**: slow, steady or fast
+- **Beat**: four, waltz or rolling. The song you have turns into it at the next bar. Drag up for swing
 - **Drift**: lines stay as you drew them, answer themselves, or the song goes free. Then lines have children, chords turn, parts rest and return, and your first tune finds its way home. Touch anything and it waits for you
 - **Volume**: drag up or down
 

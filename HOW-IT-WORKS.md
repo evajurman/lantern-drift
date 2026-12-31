@@ -3,6 +3,7 @@
 The music theory and math behind [Lantern Drift's music maker](https://evajurman.github.io/lantern-drift/music/).
 
 - [Lines to notes](#lines-to-notes)
+- [Beats](#beats)
 - [Scales](#scales)
 - [Bass and chords](#bass-and-chords)
 - [How the band joins](#how-the-band-joins)
@@ -36,7 +37,32 @@ m = 50 + 12\left\lfloor \frac{d}{n} \right\rfloor + s_{d \bmod n} \qquad\qquad f
 
 `m` is a MIDI note number. 50 is the D below middle C, and every scale starts on D.
 
-- **Length:** when you let go, the loop rounds up to a whole number of beats, from 2 to 16. The first line of a song rounds up to whole bars instead (or two beats, if it is that short), and its first note becomes the first beat.
+- **Length:** when you let go, the loop rounds up to a whole number of beats, from 2 to 16. The first line of a song rounds up to whole bars instead (or two beats, if it is that short), and its first note becomes the first beat. If its bumps set the beat, they set its length too.
+
+## Beats
+
+A song is in four, in three (a waltz), or in six (rolling). This is on the desktop page only for now.
+
+**Counting bumps.** The first line sets the beat. A bump is a turn, up and back or side to side, of at least 3.5% of the picture's height or 3% of its width.
+
+| Bumps | Beat |
+|---|---|
+| 3 or 9 | Waltz |
+| 4, 8, 12 or 16 | Four |
+| 6 | Rolling |
+| Any other number | Four, at the style's own speed |
+
+Each bump becomes one beat (half a beat in rolling), however uneven the drawing was. The wider bumps get one more note after them. The middle value of the times between bumps sets the tempo, from 70 to 150 beats per minute.
+
+**One bar, cut two ways.** A bar is always sixteen ticks of the clock. In four, each tick is a step. In a waltz or a rolling beat the bar has twelve steps: every fourth tick is skipped, and the other three in each group are spread out evenly. Step `c` of twelve lands on this tick:
+
+```math
+4\left\lfloor \frac{c}{3} \right\rfloor + (c \bmod 3) \quad \text{played late by} \quad \frac{c \bmod 3}{3} \text{ of a tick}
+```
+
+A waltz counts its beats on steps 1, 5 and 9, and a rolling beat on 1 and 7. Ticks go by a third faster there, so a beat lasts as long as it does in four. Chords, solos and the journey count bars, so they work the same in every beat.
+
+**Changing the beat.** Lines are rewritten at the bar line. From four to three, the first two beats of a bar stay as they are and the last two share one: one, two, three, four becomes one, two, three-and. Notes move to the nearest half beat. The original is kept, so going back is exact.
 
 ## Scales
 
@@ -84,9 +110,11 @@ Each style has its own progression, which plays while you are in its home scale:
 
 To write its parts, the band boils the lines down to 16 numbers: how strongly they play on each step of a bar.
 
-- **Drums** use whichever of the style's three patterns has its kick on the strongest steps. Up to two more kicks are added there.
+- **Drums** use whichever of the style's three patterns has its kick on the strongest steps. In four, up to two more kicks are added there.
 - **Bass** favors the pattern that lands with the kick.
 - **Chords** favor the pattern that plays where the lines rest.
+
+The style's main pattern gets a head start, and always wins for drums when bumps set a beat in four. A part keeps its pattern until you change it, or change the style or beat.
 
 **Choosing the four bass notes.** Every possible progression is scored, 4,096 of them in most scales, and the best one wins. For each bar, every melody note is compared with the chord:
 
@@ -119,7 +147,7 @@ With seven lines of 2 to 16 beats, the longest possible wait is:
 \text{lcm}(2,5,7,9,11,13,16) = 720{,}720 \text{ beats}
 ```
 
-At 120 beats per minute, that is about 100 hours. All lengths are whole beats, so lines always share the same pulse.
+At 120 beats per minute, that is about 100 hours. All lengths are whole beats, so lines always share the same pulse. In a waltz or a rolling beat, lines last whole bars instead, from one to four.
 
 ## Answers
 
@@ -168,7 +196,6 @@ When the song goes free, something can happen every four bars. Events come in ch
 | Answer | A line plays one of its answers |
 | Meet, then family | Lines have a new line |
 | The chords turn | One or two of the four bass notes change |
-| A part shifts | Drums, bass or chords change pattern |
 | A breath | One or two parts rest for two or four bars |
 | Solo | A line or the band takes the peak |
 | Home again | The way back, below |
@@ -177,7 +204,7 @@ When the song goes free, something can happen every four bars. Events come in ch
 - **New chords:** progressions that keep two or three of the four notes are scored as above. One of the best 5 to 12 is drawn, with higher scores more likely.
 - **Coming home:** after one to three chapters away, the peak is a return. A tune you drew comes back as it was, with the chords the song began with.
 - **Energy** drifts up to a quarter of its range either way, following the chapter's rise and fall.
-- **Hands on:** touching anything holds these surprises for 8 bars, and they return to full strength over the next 32. A part you touched won't rest or shift for 16 bars. A bass note you move becomes part of home.
+- **Hands on:** touching anything holds these surprises for 8 bars, and they return to full strength over the next 32. A part you touched won't rest for 16 bars. A bass note you move becomes part of home.
 
 ## Solos
 
@@ -215,7 +242,7 @@ The direction you pull the middle light picks the style. The distance sets the e
 
 Styles also set:
 
-- **Swing:** how late every second step plays. Lo-fi is 30% of a step, and Rock is none.
+- **Swing:** how late every second step plays. Lo-fi is 30% of a step, and Rock is none. The **Beat** star sets it for any style, up to a third of a step.
 - **Pumping:** in House, each kick lowers the bass and chords by up to 60%, and they recover before the next.
 - **Room:** the amount of reverb. Orchestra has the most, and 8-bit the least.
 
@@ -269,7 +296,7 @@ B = B_1 \left(\frac{B_2}{B_1}\right)^{s}
 
 ## How the band is drawn
 
-Each part is one bar of sixteen steps. While you watch, the band takes five shapes, eight bars each, and blends from one to the next over the last five beats:
+Each part is one bar, of sixteen steps in four or twelve in a waltz or a rolling beat. While you watch, the band takes five shapes, eight bars each, and blends from one to the next over the last five beats:
 
 - **Dandelion:** steps are seeds around a center, on slowly turning spheres
 - **Gyroscope:** each part is a ring that turns on its own axis, once every four bars for drums, six for bass and eight for chords
