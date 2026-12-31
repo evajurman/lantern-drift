@@ -41,9 +41,9 @@ m = 50 + 12\left\lfloor \frac{d}{n} \right\rfloor + s_{d \bmod n} \qquad\qquad f
 
 ## Beats
 
-A song is in four, in three (a waltz), or in six (rolling). This is on the desktop page only for now.
+A song is in four, in three (a waltz), or in six (rolling).
 
-**Counting bumps.** The first line sets the beat. A bump is a turn, up and back or side to side, of at least 3.5% of the picture's height or 3% of its width.
+**Counting bumps.** The first line sets the beat. A bump is a turn, up and back or side to side, of at least 3.5% of the picture's height or 3% of its width. In XR it is about 2 cm of hand movement.
 
 | Bumps | Beat |
 |---|---|

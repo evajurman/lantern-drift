@@ -68,6 +68,7 @@ What you make is kept in your browser on this device, so clearing the site's dat
 Choose **XR** and press **Make music**. The space starts silent and empty, and everything that plays can be seen. When you leave, your song is kept until you close the page.
 
 - Pinch the air and move: draws a line that loops. Higher is a higher note; slow is soft and sparse, fast is strong and quick. After the first one, drums and bass join by themselves. A second line brings in the whole band, with chords that fit both
+- The bumps in the first line set the beat, and are counted in the air as you draw: three make a waltz, four or eight are in four, six are a rolling beat
 - Carry a line and let go: it stays there. Higher or lower shifts all its notes
 - Pinch a line with both hands and pull apart or together: bigger or smaller
 - Flick a line to throw it away
@@ -80,7 +81,7 @@ Choose **XR** and press **Make music**. The space starts silent and empty, and e
 **The stars at each side are the controls.** Quick pinch one for its next setting. Hold it and move up or down for more or less, shown by the ring around it. The names appear when a hand comes near.
 
 - Left: **Drums**, **Bass** and **Chords** step through three patterns, then your own if you have made one, then off. Hold **Clear all** to start over
-- Right: **Reverb**, **Speed**, **Drift**, **Volume** and **Pause**. The controller grip pauses too
+- Right: **Reverb**, **Speed**, **Beat** (four, waltz or rolling, with more swing as you move up), **Drift**, **Volume** and **Pause**. The controller grip pauses too
 
 **The band floats in the middle**, turning from one shape into the next: a dandelion, a gyroscope, a braid, a pool and a wreath.
 
